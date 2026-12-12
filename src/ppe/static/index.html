@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Probability Puzzle Engine</title>
+<meta name="description" content="Solve, explain and practise discrete probability puzzles with exact answers.">
+<meta name="color-scheme" content="light dark">
+<style>
+:root {
+  --bg: #f6f6f8; --surface: #ffffff; --surface-2: #f0f1f4; --text: #1b1b1f; --muted: #50525c;
+  --border: #85868f; --line: #d9dae0; --accent: #2449c7; --accent-ink: #ffffff;
+  --accent-soft: #e5ebff; --ok: #146c2e; --ok-soft: #e3f4e8; --bad: #b42318; --bad-soft: #fdecea;
+  --warn: #7a4d00; --warn-soft: #fff4d6; --focus: #2449c7; --shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  --radius: 10px; --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+[data-theme="dark"] {
+  --bg: #101116; --surface: #1a1b22; --surface-2: #23242d; --text: #ececf1; --muted: #b0b2be;
+  --border: #7b7d8c; --line: #343542; --accent: #9db1ff; --accent-ink: #0b0c12;
+  --accent-soft: #252c4a; --ok: #6bd88a; --ok-soft: #173322; --bad: #ff9b91; --bad-soft: #3a1c1a;
+  --warn: #f2c35b; --warn-soft: #33290f; --focus: #9db1ff; --shadow: none;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.skip-link { position: absolute; left: -9999px; top: 0; }
+.skip-link:focus { left: 1rem; top: 1rem; z-index: 100; background: var(--surface); padding: .5rem 1rem; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+header.app {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; padding: .75rem 1.25rem;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+header.app h1 { font-size: 1.15rem; margin: 0; }
+.backend-badge { font-size: .8rem; color: var(--muted); }
+[role="tablist"] { display: flex; gap: .25rem; flex-wrap: wrap; }
+[role="tab"] {
+  border: 1px solid transparent; background: none; color: var(--text); font: inherit;
+  padding: .4rem .9rem; border-radius: 999px; cursor: pointer;
+}
+[role="tab"][aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.spacer { flex: 1; }
+main { max-width: 1200px; margin: 0 auto; padding: 1.25rem; }
+main:focus { outline: none; }
+.layout { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 1.25rem; align-items: start; }
+@media (max-width: 880px) { .layout { grid-template-columns: 1fr; } }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1rem 1.1rem; box-shadow: var(--shadow); margin-bottom: 1rem;
+}
+.card > h2, .card > header > h2 { font-size: 1rem; margin: 0 0 .75rem; }
+.card > header { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.card > header h2 { margin: 0; }
+label { font-size: .875rem; font-weight: 600; }
+.hint { color: var(--muted); font-size: .85rem; margin: .25rem 0 0; }
+input, select, textarea {
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 6px; padding: .45rem .6rem; min-height: 2.5rem; width: 100%;
+}
+input[type="checkbox"] { width: auto; min-height: auto; accent-color: var(--accent); }
+input:disabled { background: var(--surface-2); }
+textarea { font-family: var(--mono); font-size: .85rem; }
+.query-input { font-family: var(--mono); font-size: 1rem; }
+input[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
+.field { display: flex; flex-direction: column; gap: .25rem; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: end; }
+.row > .field { flex: 1 1 8rem; }
+.check { display: inline-flex; gap: .4rem; align-items: center; font-weight: 400; font-size: .9rem; }
+button.btn {
+  font: inherit; font-size: .9rem; border-radius: 6px; padding: .45rem .9rem; min-height: 2.5rem;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+button.btn:hover { border-color: var(--text); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button.primary:hover { filter: brightness(1.08); border-color: var(--accent); }
+button.small { min-height: 2rem; padding: .25rem .6rem; font-size: .82rem; }
+button.icon { min-width: 2.5rem; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+.var-list { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .5rem; }
+.var-row {
+  display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) minmax(0, 7.5rem) auto; gap: .4rem;
+  align-items: center;
+}
+.var-row.draw-row { grid-template-columns: 6.5rem minmax(0, 1fr) 4.5rem auto auto; }
+.var-row .cpt-note { font-size: .85rem; color: var(--muted); grid-column: span 2; }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
+.chip {
+  font-size: .8rem; border: 1px solid var(--border); background: var(--surface-2);
+  color: var(--text); border-radius: 999px; padding: .2rem .7rem; cursor: pointer; min-height: 2rem;
+}
+.error-text { color: var(--bad); font-size: .875rem; margin: .35rem 0 0; white-space: pre-wrap; font-family: var(--mono); }
+.error-text:empty { display: none; }
+.placeholder { color: var(--muted); text-align: center; padding: 2.5rem 1rem; }
+.answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem; }
+.answer-label { font-family: var(--mono); color: var(--muted); font-size: .9rem; margin: 0 0 .25rem; overflow-wrap: anywhere; }
+.answer-fraction { font-size: 2.2rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.answer-decimal { font-size: 1.1rem; color: var(--muted); }
+.meter { height: .9rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; margin: .75rem 0 .25rem; }
+.meter > div { height: 100%; background: var(--accent); }
+.badges { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+.badge { font-size: .78rem; border-radius: 999px; padding: .1rem .6rem; background: var(--accent-soft); color: var(--text); border: 1px solid var(--accent); font-weight: 400; }
+.badge.ok { background: var(--ok-soft); border-color: var(--ok); }
+.badge.warn { background: var(--warn-soft); border-color: var(--warn); }
+.reason { color: var(--muted); font-size: .9rem; margin: .25rem 0; }
+dl.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; margin: .75rem 0 0; }
+dl.stats div { background: var(--surface-2); border-radius: 8px; padding: .4rem .6rem; }
+dl.stats dt { font-size: .75rem; color: var(--muted); }
+dl.stats dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.notice { border-radius: 8px; padding: .6rem .8rem; margin: .5rem 0; font-size: .9rem; }
+.notice.warn { background: var(--warn-soft); border: 1px solid var(--warn); }
+.notice.bad { background: var(--bad-soft); border: 1px solid var(--bad); }
+.notice.ok { background: var(--ok-soft); border: 1px solid var(--ok); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: .9rem; }
+caption { text-align: left; font-weight: 600; padding-bottom: .4rem; }
+th, td { text-align: left; padding: .3rem .5rem; border-bottom: 1px solid var(--line); }
+td.bar-cell { width: 40%; }
+.bar { height: .7rem; background: var(--accent); border-radius: 3px; min-width: 1px; }
+.ci-chart { width: 100%; height: 56px; display: block; margin-top: .25rem; }
+.ci-chart .axis { stroke: var(--border); }
+.ci-chart .range { stroke: var(--accent); stroke-width: 6; stroke-linecap: round; opacity: .55; }
+.ci-chart .point { fill: var(--accent); }
+.ci-chart .exact { stroke: var(--ok); stroke-width: 2; stroke-dasharray: 3 2; }
+.ci-chart text { fill: var(--muted); font-size: 11px; }
+.ci-text { margin: .25rem 0 0; font-size: .9rem; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.compare h3 { margin: 0 0 .5rem; font-size: .95rem; }
+@media (max-width: 560px) { .compare { grid-template-columns: 1fr; } }
+ol.steps { list-style: none; padding: 0 0 0 .9rem; margin: 0; counter-reset: step; }
+ol.steps > li { counter-increment: step; border-left: 3px solid var(--line); padding: .2rem 0 .9rem 1.1rem; position: relative; }
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: -.95rem; top: .1rem; width: 1.6rem; height: 1.6rem;
+  border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); font-size: .75rem;
+  display: grid; place-items: center; font-weight: 700;
+}
+ol.steps > li.step-trap { border-left-color: var(--warn); }
+ol.steps > li.step-trap::before { border-color: var(--warn); }
+.step h3 { font-size: .95rem; margin: 0 0 .25rem; }
+.step p { margin: 0; white-space: pre-wrap; font-size: .9rem; overflow-wrap: anywhere; }
+.step .latex { margin-top: .4rem; overflow-x: auto; }
+.step code.latex-src { font-family: var(--mono); font-size: .8rem; color: var(--muted); }
+pre.text { white-space: pre-wrap; font-family: var(--mono); font-size: .85rem; margin: .5rem 0 0; }
+.question { font-size: 1.1rem; margin: .25rem 0 .75rem; }
+.practice-stats { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .75rem; }
+.practice-stats > div { background: var(--surface-2); border-radius: 8px; padding: .35rem .7rem; font-size: .85rem; }
+.practice-stats strong { font-variant-numeric: tabular-nums; }
+.library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.library-item { display: flex; flex-direction: column; margin: 0; }
+.library-item h3 { font-size: 1rem; margin: 0 0 .25rem; }
+.library-item p { margin: 0 0 .5rem; font-size: .9rem; }
+.library-item code { font-family: var(--mono); font-size: .8rem; overflow-wrap: anywhere; display: block; margin-bottom: .5rem; }
+.library-item .actions { margin-top: auto; display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.tags { display: flex; gap: .3rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.tag { font-size: .72rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 .5rem; }
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); width: min(760px, 94vw); padding: 1rem 1.1rem; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog textarea { min-height: 50vh; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
+#toasts { position: fixed; bottom: 1rem; right: 1rem; display: flex; flex-direction: column; gap: .5rem; z-index: 50; max-width: min(28rem, 92vw); }
+.toast { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 8px; padding: .6rem .8rem; box-shadow: 0 4px 14px rgb(0 0 0 / .18); font-size: .9rem; white-space: pre-wrap; }
+.toast-error { border-left-color: var(--bad); }
+.toast-ok { border-left-color: var(--ok); }
+.loading-banner { background: var(--accent-soft); border-bottom: 1px solid var(--accent); padding: .5rem 1.25rem; font-size: .9rem; }
+[hidden] { display: none !important; }
+details summary { cursor: pointer; }
+footer.app { text-align: center; color: var(--muted); font-size: .8rem; padding: 1rem; }
+@media (prefers-reduced-motion: no-preference) { .meter > div { transition: width .3s ease; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div id="loading-banner" class="loading-banner" role="status" hidden></div>
+<header class="app">
+  <h1>Probability Puzzle Engine</h1>
+  <div role="tablist" aria-label="Views" id="tabs">
+    <button role="tab" id="tab-solve" aria-controls="view-solve" aria-selected="true">Solve</button>
+    <button role="tab" id="tab-practice" aria-controls="view-practice" aria-selected="false" tabindex="-1">Practice</button>
+    <button role="tab" id="tab-library" aria-controls="view-library" aria-selected="false" tabindex="-1">Library</button>
+  </div>
+  <span class="spacer"></span>
+  <span class="backend-badge" id="backend-badge"></span>
+  <button class="btn small" id="btn-theme" type="button" aria-pressed="false">Dark theme</button>
+</header>
+
+<main id="main" tabindex="-1">
+<!-- ── Solve ─────────────────────────────────────────────────────────────── -->
+<section id="view-solve" role="tabpanel" aria-labelledby="tab-solve">
+  <div class="layout">
+    <div>
+      <section class="card" aria-labelledby="vars-h">
+        <header>
+          <h2 id="vars-h">Variables</h2>
+          <span class="spacer"></span>
+          <button class="btn small" type="button" id="btn-add-coin">+ Coin</button>
+          <button class="btn small" type="button" id="btn-add-die">+ Die</button>
+          <button class="btn small" type="button" id="btn-add-var">+ Custom</button>
+          <button class="btn small" type="button" id="btn-add-draw">+ Draw</button>
+        </header>
+        <div id="var-list" class="var-list"></div>
+        <div id="draw-list" class="var-list"></div>
+        <p class="hint">Values are comma-separated; weights are optional (e.g. <code>1/2, 1/2</code>).
+          A draw takes <var>n</var> items without replacement from a population such as
+          <code>red:3, blue:2</code> and names them <code>x1</code>…<code>xn</code>.</p>
+      </section>
+
+      <section class="card" aria-labelledby="query-h">
+        <h2 id="query-h">Query</h2>
+        <form id="solve-form" novalidate>
+          <div class="field">
+            <label for="query-input">Question in text syntax</label>
+            <input id="query-input" class="query-input" autocomplete="off" spellcheck="false"
+                   aria-describedby="query-help query-error">
+            <p class="error-text" id="query-error" role="alert"></p>
+            <p class="hint" id="query-help"><code>P(event | condition)</code>, <code>E[expr]</code>,
+              <code>Var[expr]</code> or <code>Dist[expr]</code>. Combine events with <code>and</code>,
+              <code>or</code>, <code>not</code>; use <code>sum(…)</code>, <code>count(… == v)</code>,
+              <code>max</code>, <code>min</code>, <code>all_distinct</code>, <code>run(k, …)</code>.
+              Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to solve.</p>
+            <div class="chips" id="examples" role="group" aria-label="Examples"></div>
+          </div>
+          <div class="row" style="margin-top:.75rem">
+            <div class="field">
+              <label for="method-select">Method</label>
+              <select id="method-select">
+                <option value="auto">Auto (exact if feasible)</option>
+                <option value="exact">Exact only</option>
+                <option value="monte_carlo">Monte Carlo</option>
+                <option value="compare">Compare exact and Monte Carlo</option>
+              </select>
+            </div>
+            <label class="check" style="margin-bottom:.6rem"><input type="checkbox" id="explain-toggle" checked> Explain steps</label>
+          </div>
+          <details id="mc-options" style="margin-top:.5rem">
+            <summary>Monte Carlo options</summary>
+            <div class="row" style="margin-top:.5rem">
+              <div class="field"><label for="mc-samples">Samples</label>
+                <input id="mc-samples" type="number" min="100" max="1000000" step="100" value="100000"></div>
+              <div class="field"><label for="mc-confidence">Confidence</label>
+                <input id="mc-confidence" type="number" min="0.5" max="0.999" step="0.01" value="0.95"></div>
+              <div class="field"><label for="mc-seed">Seed</label>
+                <input id="mc-seed" type="number" placeholder="random"></div>
+            </div>
+          </details>
+          <div class="row" style="margin-top:1rem">
+            <button class="btn primary" id="btn-solve" type="submit">Solve</button>
+            <button class="btn" id="btn-share" type="button">Copy share link</button>
+            <button class="btn" id="btn-json" type="button">Edit JSON</button>
+            <button class="btn" id="btn-reset" type="button">Reset</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div>
+      <section class="card" id="results" aria-labelledby="results-h" aria-live="polite" aria-busy="false">
+        <h2 id="results-h">Result</h2>
+        <div id="results-body"><p class="placeholder">Describe the variables, type a query and press <strong>Solve</strong>.</p></div>
+      </section>
+      <section class="card" id="explanation" aria-labelledby="explain-h" hidden>
+        <h2 id="explain-h">Step by step</h2>
+        <ol class="steps" id="steps"></ol>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ── Practice ──────────────────────────────────────────────────────────── -->
+<section id="view-practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
+  <div class="layout">
+    <div>
+      <section class="card" aria-labelledby="practice-h">
+        <header>
+          <h2 id="practice-h">Practice</h2>
+          <span class="spacer"></span>
+          <span class="badge" id="stat-level">Level: easy</span>
+        </header>
+        <div class="row">
+          <div class="field">
+            <label for="practice-family">Topic</label>
+            <select id="practice-family">
+              <option value="any">Any</option>
+              <option value="coins">Coins</option>
+              <option value="dice">Dice</option>
+              <option value="cards">Cards</option>
+              <option value="urns">Urns</option>
+              <option value="bayes">Bayes' rule</option>
+              <option value="streaks">Streaks</option>
+              <option value="expected_value">Expected value</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="practice-difficulty">Difficulty</label>
+            <select id="practice-difficulty">
+              <option value="adaptive">Adaptive</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <button class="btn primary" type="button" id="btn-new-puzzle">New puzzle</button>
+        </div>
+        <p class="hint">Adaptive difficulty moves up after three clean answers in a row (right first
+          time, no hints) and down after two misses. Progress is saved in this browser only.</p>
+        <div class="practice-stats" role="group" aria-label="Your progress">
+          <div>Streak <strong id="stat-streak">0</strong></div>
+          <div>Best <strong id="stat-best">0</strong></div>
+          <div>Solved <strong id="stat-solved">0</strong> of <strong id="stat-attempted">0</strong></div>
+          <button class="btn small" type="button" id="btn-reset-progress">Reset progress</button>
+        </div>
+      </section>
+
+      <section class="card" id="practice-card" aria-labelledby="practice-q-h" hidden>
+        <h2 id="practice-q-h">Puzzle <span class="badge" id="practice-tier"></span></h2>
+        <p class="question" id="practice-question"></p>
+        <details><summary>Show in text syntax</summary><pre class="text" id="practice-text"></pre></details>
+        <form id="practice-form" novalidate style="margin-top:.75rem">
+          <div class="field">
+            <label for="practice-answer">Your answer</label>
+            <input id="practice-answer" autocomplete="off" spellcheck="false"
+                   aria-describedby="practice-answer-help">
+            <p class="hint" id="practice-answer-help">An exact fraction such as <code>3/8</code>, an integer, or an exact decimal such as <code>0.375</code>.</p>
+          </div>
+          <div class="row" style="margin-top:.5rem">
+            <button class="btn primary" id="btn-check" type="submit">Check</button>
+            <button class="btn" id="btn-hint" type="button">Hint</button>
+            <button class="btn" id="btn-reveal" type="button">Show solution</button>
+            <button class="btn" id="btn-practice-open" type="button">Open in solver</button>
+          </div>
+        </form>
+        <div id="practice-feedback" role="status" aria-live="polite"></div>
+      </section>
+    </div>
+    <div>
+      <section class="card" id="hints-card" aria-labelledby="hints-h" hidden>
+        <h2 id="hints-h">Hints</h2>
+        <ol class="steps" id="hint-steps"></ol>
+      </section>
+    </div>
+  </div>
+</section>
+
+<!-- ── Library ───────────────────────────────────────────────────────────── -->
+<section id="view-library" role="tabpanel" aria-labelledby="tab-library" hidden>
+  <section class="card" aria-labelledby="library-h">
+    <h2 id="library-h">Golden puzzles</h2>
+    <p class="hint">Classic puzzles with published answers. The engine reproduces every one exactly.</p>
+    <div class="field" style="max-width:28rem;margin-top:.5rem">
+      <label for="library-search">Search</label>
+      <input id="library-search" type="search" placeholder="Monty Hall, poker, Bayes…" aria-describedby="library-count">
+    </div>
+    <p class="hint" id="library-count" aria-live="polite"></p>
+  </section>
+  <div class="library-grid" id="library-list"></div>
+</section>
+</main>
+
+<footer class="app">
+  <span id="footer-version">ppe</span> ·
+  <a href="https://github.com/Space-Paragon1/Probability-puzzle-Engine">Source</a>
+  <span id="api-docs"> · <a href="docs">API docs</a></span>
+</footer>
+
+<dialog id="json-dialog" aria-labelledby="json-h">
+  <form id="json-form" novalidate>
+    <h2 id="json-h" style="margin-top:0;font-size:1rem">Puzzle JSON</h2>
+    <label for="json-text" class="visually-hidden">Puzzle JSON</label>
+    <textarea id="json-text" spellcheck="false" aria-describedby="json-error"></textarea>
+    <p class="error-text" id="json-error" role="alert"></p>
+    <div class="dialog-actions">
+      <button class="btn" type="button" id="btn-json-cancel">Cancel</button>
+      <button class="btn primary" type="submit" id="btn-json-apply">Apply</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* Probability Puzzle Engine web UI.
+ *
+ * Everything that comes from the user, a share link or the backend is written to the page
+ * with textContent or .value, never innerHTML.
+ *
+ * The page talks to a backend: the REST API of the server that served it, or (in the
+ * playground build) the same Python package running in the browser through Pyodide.
+ * Set window.PPE_CONFIG = {backend: 'pyodide', wheel: '...', pyodideUrl: '...'} before
+ * this script to choose the latter.
+ */
+const CONFIG = Object.assign({ backend: 'http', apiBase: '' }, window.PPE_CONFIG || {});
+const KATEX = {
+  version: '0.16.47',
+  js: 'sha384-CwjPRVHTvLiMBFjEoij+QZViMV5rhTOIp7CJzl24JEqpRDA1sJFHVXXLURktbYYp',
+  css: 'sha384-nH0MfJ44wi1dd7w6jinlyBgljjS8EJAh2JBoRad8a3VDw2K69vfaaqm4WnR+gXtA',
+};
+
+// ── DOM helpers ─────────────────────────────────────────────────────────────
+const $ = (sel, root = document) => root.querySelector(sel);
+const PROPS = new Set(['value', 'checked', 'disabled', 'type', 'id', 'title', 'hidden', 'placeholder']);
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
+    else if (k === 'attrs') {
+      for (const [a, av] of Object.entries(v)) if (av !== undefined && av !== null && av !== false) el.setAttribute(a, String(av));
+    } else if (PROPS.has(k)) el[k] = v;
+    else el.setAttribute(k, String(v));
+  }
+  for (const c of children.flat()) {
+    if (c === null || c === undefined || c === false) continue;
+    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return el;
+}
+function svg(tag, attrs = {}) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  return el;
+}
+function toast(message, kind = 'info', ms = 5000) {
+  const el = h('div', { class: `toast toast-${kind}`, attrs: { role: kind === 'error' ? 'alert' : 'status' }, text: message });
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), ms);
+}
+function busy(button, on) {
+  if (!button) return;
+  button.disabled = on;
+  if (on) { button.dataset.label = button.textContent; button.textContent = 'Working…'; }
+  else if (button.dataset.label) button.textContent = button.dataset.label;
+}
+const nextFrame = () => new Promise(r => setTimeout(r, 0));
+const pct = p => `${(p * 100).toFixed(2)}%`;
+const num = x => (Math.abs(x) >= 1e6 || (x !== 0 && Math.abs(x) < 1e-4)) ? x.toExponential(4) : String(+x.toPrecision(6));
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* storage unavailable */ } },
+};
+
+// ── Backend ─────────────────────────────────────────────────────────────────
+class ApiError extends Error {
+  constructor(status, body) {
+    const err = (body && body.error) || {};
+    super(err.message || `request failed (${status})`);
+    this.status = status; this.code = err.code || 'error'; this.details = err.details || [];
+  }
+}
+const pick = (obj, keys) => Object.fromEntries(
+  keys.filter(k => obj[k] !== undefined && obj[k] !== null && obj[k] !== '').map(k => [k, obj[k]]));
+const ROUTES = {
+  solve: a => ['POST', 'v1/solve', a.puzzle, pick(a, ['method', 'n_samples', 'confidence', 'seed'])],
+  monte_carlo: a => ['POST', 'v1/solve/monte_carlo', a.puzzle, pick(a, ['n_samples', 'confidence', 'seed'])],
+  explain: a => ['POST', 'v1/explain', a.puzzle, {}],
+  parse: a => ['POST', 'v1/parse', pick(a, ['variables', 'draws', 'text']), {}],
+  text: a => ['POST', 'v1/text', a.puzzle, {}],
+  generate: a => ['GET', `v1/generate/${encodeURIComponent(a.family || 'any')}`, null, pick(a, ['difficulty', 'seed'])],
+  library: () => ['GET', 'v1/library', null, {}],
+  health: () => ['GET', 'v1/health', null, {}],
+};
+const HttpBackend = {
+  label: 'server',
+  async init() { return this; },
+  async call(op, args = {}) {
+    const [method, path, body, query] = ROUTES[op](args);
+    const qs = new URLSearchParams(query).toString();
+    const base = CONFIG.apiBase || new URL('.', location.href).href;
+    let resp;
+    try {
+      resp = await fetch(new URL(path + (qs ? `?${qs}` : ''), base), {
+        method, headers: body ? { 'Content-Type': 'application/json' } : {},
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new ApiError(0, { error: { code: 'network', message: 'Could not reach the server.' } });
+    }
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) throw new ApiError(resp.status, data);
+    return data;
+  },
+};
+const PyodideBackend = {
+  label: 'Python in your browser',
+  fn: null,
+  async init() {
+    const banner = $('#loading-banner');
+    banner.hidden = false;
+    banner.textContent = 'Loading Python in your browser (about 15 MB; cached after the first visit)…';
+    try {
+      const base = CONFIG.pyodideUrl || 'https://cdn.jsdelivr.net/pyodide/v0.29.5/full/';
+      if (!window.loadPyodide) await loadScript(base + 'pyodide.js');
+      const py = await window.loadPyodide({ indexURL: base });
+      await py.loadPackage(['pydantic', 'micropip']);
+      banner.textContent = 'Installing the puzzle engine…';
+      const micropip = py.pyimport('micropip');
+      await micropip.install(new URL(CONFIG.wheel || 'ppe.whl', location.href).href, { deps: false });
+      this.fn = py.pyimport('ppe.service').call;
+      banner.hidden = true;
+      py.loadPackage(['numpy']).catch(() => {});  // speeds up Monte Carlo once it arrives
+    } catch (e) {
+      banner.textContent = `Python could not start in this browser: ${e.message || e}`;
+      throw e;
+    }
+    return this;
+  },
+  async call(op, args = {}) {
+    await nextFrame();  // let "Working…" paint before Python blocks the main thread
+    const payload = Object.assign({}, args);
+    if (op === 'solve' || op === 'monte_carlo') payload.max_seconds = 10;
+    const out = JSON.parse(this.fn(op, JSON.stringify(payload)));
+    if (out.status !== 200) throw new ApiError(out.status, out.body);
+    return out.body;
+  },
+};
+function loadScript(src, integrity) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; }
+    s.onload = resolve; s.onerror = () => reject(new Error(`failed to load ${src}`));
+    document.head.append(s);
+  });
+}
+let backendReady = null;
+const api = (op, args) => backendReady.then(b => b.call(op, args));
+
+// ── KaTeX (optional; the LaTeX source stays when it cannot load) ─────────────
+let katexPromise = null;
+function loadKatex() {
+  if (window.katex) return Promise.resolve(window.katex);
+  if (!katexPromise) {
+    const base = `https://cdn.jsdelivr.net/npm/katex@${KATEX.version}/dist/`;
+    document.head.append(h('link', { rel: 'stylesheet', href: base + 'katex.min.css', integrity: KATEX.css, crossorigin: 'anonymous' }));
+    katexPromise = Promise.race([
+      loadScript(base + 'katex.min.js', KATEX.js).then(() => window.katex),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 6000)),
+    ]).catch(() => null);
+  }
+  return katexPromise;
+}
+function latexBlock(tex) {
+  const box = h('div', { class: 'latex' }, h('code', { class: 'latex-src', text: tex }));
+  loadKatex().then(k => {
+    if (!k) return;
+    try {
+      const out = h('div');
+      k.render(tex, out, { displayMode: true, throwOnError: false, output: 'htmlAndMathml' });
+      box.replaceChildren(out);
+    } catch { /* keep the source */ }
+  });
+  return box;
+}
+
+// ── Exact fractions (practice grading) ──────────────────────────────────────
+function bgcd(a, b) { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; }
+function normal(n, d) { if (d < 0n) { n = -n; d = -d; } const g = bgcd(n, d) || 1n; return { n: n / g, d: d / g }; }
+function parseExact(text) {
+  const s = String(text).trim().replace(/\s+/g, '').replace(/−/g, '-');
+  let m = /^([+-]?\d+)\/([+-]?\d+)$/.exec(s);
+  if (m) {
+    const d = BigInt(m[2]);
+    return d === 0n ? null : normal(BigInt(m[1]), d);
+  }
+  m = /^([+-]?)(\d*)(?:\.(\d*))?(%?)$/.exec(s);
+  if (m && (m[2] || m[3])) {
+    const frac = m[3] || '';
+    let d = 10n ** BigInt(frac.length);
+    if (m[4]) d *= 100n;
+    const n = BigInt((m[2] || '0') + frac);
+    return normal(m[1] === '-' ? -n : n, d);
+  }
+  return null;
+}
+const fracEq = (a, b) => a.n * b.d === b.n * a.d;
+const fracText = f => (f.d === 1n ? `${f.n}` : `${f.n}/${f.d}`);
+
+// ── Puzzle editor (Solve view) ──────────────────────────────────────────────
+const D6 = ['1', '2', '3', '4', '5', '6'];
+function dice(n, sides = 6) {
+  const dom = Array.from({ length: sides }, (_, i) => String(i + 1));
+  return Array.from({ length: n }, (_, i) => ({ name: `d${i + 1}`, domain: dom }));
+}
+const COINS2 = [{ name: 'c1', domain: ['H', 'T'] }, { name: 'c2', domain: ['H', 'T'] }];
+const DEFAULT = { variables: COINS2, draws: [], text: 'P(c1 == H and c2 == H | c1 == H or c2 == H)' };
+const EXAMPLES = [
+  ['Two coins', COINS2, [], DEFAULT.text],
+  ['Dice sum', dice(2), [], 'P(d1 + d2 == 7 | d1 != d2)'],
+  ['Expected max', dice(2), [], 'E[max(d1, d2)]'],
+  ['Sum distribution', dice(2), [], 'Dist[d1 + d2]'],
+  ['Three dice', dice(3), [], 'P(all_distinct(d1..d3) | max(d1..d3) == 6)'],
+  ['Urn', [], [{ name: 'x', population: { red: 3, blue: 2 }, n: 2 }], 'P(x1 == red and x2 == red)'],
+];
+let lastSpec = null;
+
+function removeButton(row, label) {
+  return h('button', {
+    class: 'btn small icon', type: 'button', attrs: { 'aria-label': `Remove ${label}` },
+    on: { click: () => { const next = row.nextElementSibling || row.previousElementSibling; row.remove(); (next ? next.querySelector('input') : $('#btn-add-coin')).focus(); } },
+  }, '×');
+}
+function varRow(v) {
+  const row = h('div', { class: 'var-row', attrs: { role: 'group', 'aria-label': `Variable ${v.name}` } });
+  if (v.parents && v.parents.length) {
+    row.dataset.raw = JSON.stringify(v);
+    row.append(
+      h('input', { class: 'var-name', value: v.name, disabled: true, attrs: { 'aria-label': 'Variable name' } }),
+      h('span', { class: 'cpt-note', text: `values ${v.domain.join(', ')}; depends on ${v.parents.join(', ')} (edit in JSON)` }),
+      removeButton(row, `variable ${v.name}`),
+    );
+    return row;
+  }
+  const weights = Array.isArray(v.weights) ? v.weights.join(', ') : '';
+  row.append(
+    h('input', { class: 'var-name', value: v.name, attrs: { 'aria-label': 'Variable name', spellcheck: 'false', autocomplete: 'off' } }),
+    h('input', { class: 'var-domain', value: (v.domain || []).join(','), attrs: { 'aria-label': `Values of ${v.name}, comma-separated`, spellcheck: 'false', autocomplete: 'off' } }),
+    h('input', { class: 'var-weights', value: weights, placeholder: 'weights', attrs: { 'aria-label': `Weights of ${v.name} (optional)`, spellcheck: 'false', autocomplete: 'off' } }),
+    removeButton(row, `variable ${v.name}`),
+  );
+  return row;
+}
+function drawRow(d) {
+  const row = h('div', { class: 'var-row draw-row', attrs: { role: 'group', 'aria-label': `Draw ${d.name}` } });
+  const pop = Object.entries(d.population || {}).map(([k, c]) => `${k}:${c}`).join(', ');
+  row.append(
+    h('input', { class: 'draw-name', value: d.name, attrs: { 'aria-label': 'Draw name', spellcheck: 'false', autocomplete: 'off' } }),
+    h('input', { class: 'draw-population', value: pop, attrs: { 'aria-label': `Population of ${d.name}, e.g. red:3, blue:2`, spellcheck: 'false', autocomplete: 'off' } }),
+    h('input', { class: 'draw-n', type: 'number', value: d.n || 1, attrs: { min: 1, max: 64, 'aria-label': `Items drawn for ${d.name}` } }),
+    h('label', { class: 'check', title: 'Ordered: each position is a separate variable' },
+      h('input', { type: 'checkbox', class: 'draw-ordered', checked: d.ordered !== false }), 'ordered'),
+    removeButton(row, `draw ${d.name}`),
+  );
+  return row;
+}
+function setPuzzle({ variables = [], draws = [], text = '' }) {
+  $('#var-list').replaceChildren(...variables.map(varRow));
+  $('#draw-list').replaceChildren(...draws.map(drawRow));
+  $('#query-input').value = text;
+  clearQueryError();
+}
+function nextName(prefix) {
+  const used = new Set([...document.querySelectorAll('.var-name, .draw-name')].map(i => i.value));
+  let i = 1;
+  while (used.has(`${prefix}${i}`)) i++;
+  return `${prefix}${i}`;
+}
+const splitList = s => s.split(',').map(x => x.trim()).filter(Boolean);
+function readPuzzle() {
+  const variables = [];
+  for (const row of document.querySelectorAll('#var-list .var-row')) {
+    if (row.dataset.raw) { variables.push(JSON.parse(row.dataset.raw)); continue; }
+    const v = { name: $('.var-name', row).value.trim(), domain: splitList($('.var-domain', row).value) };
+    const w = splitList($('.var-weights', row).value);
+    if (w.length) v.weights = w;
+    variables.push(v);
+  }
+  const draws = [];
+  for (const row of document.querySelectorAll('#draw-list .var-row')) {
+    const population = {};
+    for (const part of splitList($('.draw-population', row).value)) {
+      const [k, c] = part.split(':').map(x => x.trim());
+      population[k] = Number.parseInt(c ?? '1', 10);
+    }
+    draws.push({
+      name: $('.draw-name', row).value.trim(), population,
+      n: Number.parseInt($('.draw-n', row).value, 10), ordered: $('.draw-ordered', row).checked,
+    });
+  }
+  return { variables, draws, text: $('#query-input').value.trim() };
+}
+function showQueryError(msg) {
+  $('#query-error').textContent = msg;
+  $('#query-input').setAttribute('aria-invalid', 'true');
+}
+function clearQueryError() {
+  $('#query-error').textContent = '';
+  $('#query-input').removeAttribute('aria-invalid');
+}
+class Handled extends Error {}
+async function compileQuery() {
+  const p = readPuzzle();
+  if (!p.text) { showQueryError('Type a query, for example P(c1 == H).'); $('#query-input').focus(); throw new Handled(); }
+  try {
+    const spec = await api('parse', { variables: p.variables, draws: p.draws, text: p.text });
+    clearQueryError();
+    lastSpec = spec;
+    return spec;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 422) {
+      const loc = ((e.details[0] && e.details[0].loc) || []).filter(x => x !== 'body').join('.');
+      showQueryError(loc && loc !== 'text' ? `${loc}: ${e.message}` : e.message);
+      $('#query-input').focus();
+      throw new Handled();
+    }
+    throw e;
+  }
+}
+
+// ── Rendering ───────────────────────────────────────────────────────────────
+function bigFraction(fraction) {
+  if (fraction.length <= 40) return h('span', { class: 'answer-fraction', text: fraction });
+  const [n, d = ''] = fraction.split('/');
+  return h('details', {},
+    h('summary', { text: `Exact fraction (${n.replace('-', '').length}-digit numerator, ${d.length}-digit denominator)` }),
+    h('code', { class: 'exact-fraction', text: fraction, attrs: { style: 'overflow-wrap:anywhere;font-size:.8rem' } }));
+}
+function stat(label, value) {
+  if (value === undefined || value === null) return null;
+  return h('div', {}, h('dt', { text: label }), h('dd', { text: typeof value === 'number' ? value.toLocaleString('en') : value }));
+}
+function meter(p) {
+  const fill = h('div', { attrs: { style: `width:${Math.max(0, Math.min(1, p)) * 100}%` } });
+  return h('div', {
+    class: 'meter',
+    attrs: { role: 'meter', 'aria-label': 'Probability', 'aria-valuemin': 0, 'aria-valuemax': 1, 'aria-valuenow': p, 'aria-valuetext': pct(p) },
+  }, fill);
+}
+function renderExact(r, label) {
+  const box = h('div', { class: 'exact-result' }, h('p', { class: 'answer-label', text: label }));
+  if (r.status === 'undefined_condition') {
+    box.append(h('div', { class: 'notice bad', text: 'The condition is impossible (it has probability 0), so the answer is undefined.' }));
+  } else if (r.kind === 'distribution') {
+    box.append(distributionTable(r.distribution || []));
+  } else {
+    const value = r.kind === 'probability' ? r.probability : r.value;
+    box.append(h('div', { class: 'answer' },
+      bigFraction(r.fraction),
+      h('span', { class: 'answer-decimal', text: r.kind === 'probability' ? `≈ ${num(value)}` : `≈ ${num(value)}` }),
+      r.kind === 'probability' ? h('span', { class: 'answer-decimal prob-pct', text: pct(value) }) : null));
+    if (r.kind === 'probability') box.append(meter(value));
+  }
+  box.append(h('div', { class: 'badges' },
+    h('span', { class: 'badge ok method-badge', text: `exact · ${r.method}` }),
+    r.weighted ? h('span', { class: 'badge', text: 'weighted states' }) : null));
+  box.append(h('p', { class: 'reason', text: r.reason }));
+  const c = r.counts || {};
+  box.append(h('dl', { class: 'stats' },
+    stat('States', c.total), stat('Satisfy condition', c.given), stat('Also satisfy query', c.hit), stat('P(condition)', r.p_given)));
+  for (const n of r.notes || []) box.append(h('p', { class: 'hint', text: n }));
+  return box;
+}
+function distributionTable(entries) {
+  const max = Math.max(0, ...entries.map(e => e.probability)) || 1;
+  return h('table', { class: 'dist-table' },
+    h('caption', { text: 'Distribution' }),
+    h('thead', {}, h('tr', {},
+      h('th', { scope: 'col', text: 'Value' }), h('th', { scope: 'col', text: 'Probability' }),
+      h('th', { scope: 'col', text: 'Decimal' }), h('td', { attrs: { 'aria-hidden': 'true' } }))),
+    h('tbody', {}, entries.map(e => h('tr', {},
+      h('th', { scope: 'row', text: String(e.value) }), h('td', { text: e.fraction }), h('td', { text: num(e.probability) }),
+      h('td', { class: 'bar-cell', attrs: { 'aria-hidden': 'true' } },
+        h('div', { class: 'bar', attrs: { style: `width:${(e.probability / max) * 100}%` } }))))));
+}
+function renderMC(r, label, exact) {
+  const box = h('div', { class: 'mc-result' }, h('p', { class: 'answer-label', text: label }));
+  if (r.status !== 'ok') {
+    box.append(h('div', { class: 'notice warn', text: 'No sample satisfied the condition. It may be impossible or very rare: try the exact solver or more samples.' }));
+  } else {
+    const est = r.kind === 'probability' ? r.probability : r.value;
+    const [lo, hi] = r.confidence_interval;
+    const ciText = `${Math.round(r.confidence_level * 1000) / 10}% confidence interval: ${num(lo)} to ${num(hi)}`;
+    box.append(h('div', { class: 'answer' },
+      h('span', { class: 'answer-fraction', text: `≈ ${num(est)}` }),
+      r.kind === 'probability' ? h('span', { class: 'answer-decimal prob-pct', text: pct(est) }) : null));
+    if (r.kind === 'probability') box.append(meter(est));
+    box.append(h('p', { class: 'ci-text', text: ciText }), ciChart(lo, hi, est, exact, ciText));
+  }
+  box.append(h('div', { class: 'badges' },
+    h('span', { class: 'badge method-badge', text: `Monte Carlo · ${r.sampler.replace('_', ' ')}` }),
+    h('span', { class: 'badge', text: `engine: ${r.engine || 'python'}` }),
+    r.stopped_early ? h('span', { class: 'badge warn', text: 'stopped early' }) : null));
+  box.append(h('p', { class: 'reason', text: r.reason }));
+  box.append(h('dl', { class: 'stats' },
+    stat('Samples', r.counts.trials), stat('Accepted', r.counts.given_hits), stat('Acceptance', pct(r.acceptance_rate)),
+    stat('Effective size', Math.round(r.effective_sample_size)), stat('Time', `${Math.round(r.elapsed_seconds * 1000)} ms`)));
+  for (const w of r.warnings || []) box.append(h('div', { class: 'notice warn', text: w }));
+  return box;
+}
+function ciChart(lo, hi, est, exact, label) {
+  const pad = (hi - lo) * 0.6 || 0.01;
+  let a = lo - pad, b = hi + pad;
+  const hasExact = exact !== undefined && exact !== null;
+  if (hasExact) { a = Math.min(a, exact - pad / 2); b = Math.max(b, exact + pad / 2); }
+  const W = 400, x = v => 12 + ((v - a) / (b - a)) * (W - 24);
+  const s = svg('svg', { class: 'ci-chart', viewBox: `0 0 ${W} 56`, role: 'img', 'aria-label': label + (hasExact ? `; exact value ${num(exact)}` : '') });
+  s.append(svg('line', { class: 'axis', x1: 12, x2: W - 12, y1: 28, y2: 28 }));
+  s.append(svg('line', { class: 'range', x1: x(lo), x2: x(hi), y1: 28, y2: 28 }));
+  s.append(svg('circle', { class: 'point', cx: x(est), cy: 28, r: 5 }));
+  if (hasExact) s.append(svg('line', { class: 'exact', x1: x(exact), x2: x(exact), y1: 10, y2: 46 }));
+  for (const [v, anchor] of [[lo, 'end'], [hi, 'start']]) {
+    const t = svg('text', { x: x(v) + (anchor === 'end' ? -4 : 4), y: 50, 'text-anchor': anchor });
+    t.textContent = num(v);
+    s.append(t);
+  }
+  return s;
+}
+function stepItem(st) {
+  return h('li', { class: `step step-${st.kind}` },
+    h('h3', { text: st.title }), h('p', { text: st.text }), st.latex ? latexBlock(st.latex) : null);
+}
+const setResults = (...nodes) => $('#results-body').replaceChildren(...nodes);
+
+// ── Solve ───────────────────────────────────────────────────────────────────
+function mcArgs() {
+  return {
+    n_samples: Number($('#mc-samples').value) || 100000,
+    confidence: Number($('#mc-confidence').value) || 0.95,
+    seed: $('#mc-seed').value === '' ? undefined : Number($('#mc-seed').value),
+  };
+}
+async function onSolve(ev) {
+  if (ev) ev.preventDefault();
+  const btn = $('#btn-solve');
+  const results = $('#results');
+  busy(btn, true);
+  results.setAttribute('aria-busy', 'true');
+  try {
+    const spec = await compileQuery();
+    const label = $('#query-input').value.trim();
+    const method = $('#method-select').value;
+    const wantSteps = $('#explain-toggle').checked;
+    $('#explanation').hidden = true;
+    if (method === 'monte_carlo') {
+      setResults(renderMC(await api('monte_carlo', { puzzle: spec, ...mcArgs() }), label));
+    } else if (method === 'compare') {
+      const ex = await api('solve', { puzzle: spec, method: 'exact' });
+      const exactVal = ex.kind === 'probability' ? ex.probability : ex.value;
+      let mcNode;
+      try {
+        const mc = await api('monte_carlo', { puzzle: spec, ...mcArgs() });
+        mcNode = renderMC(mc, label, exactVal);
+        if (mc.status === 'ok' && exactVal !== null && exactVal !== undefined) {
+          const [lo, hi] = mc.confidence_interval;
+          const inside = lo <= exactVal && exactVal <= hi;
+          const diff = Math.abs((mc.kind === 'probability' ? mc.probability : mc.value) - exactVal);
+          mcNode.append(h('div', {
+            class: `notice ${inside ? 'ok' : 'warn'}`,
+            text: inside ? `The exact answer is inside the interval (off by ${num(diff)}).`
+              : 'The exact answer is outside this interval, which happens about 5% of the time at 95% confidence. Try more samples.',
+          }));
+        }
+      } catch (e) {
+        mcNode = h('div', { class: 'notice warn', text: e.message });
+      }
+      setResults(h('div', { class: 'compare' },
+        h('div', {}, h('h3', { text: 'Exact' }), renderExact(ex, label)),
+        h('div', {}, h('h3', { text: 'Monte Carlo' }), mcNode)));
+      if (wantSteps) await showSteps(spec);
+    } else {
+      const r = await api('solve', { puzzle: spec, method, ...mcArgs() });
+      setResults(r.method === 'monte_carlo' ? renderMC(r, label) : renderExact(r, label));
+      if (wantSteps && r.method !== 'monte_carlo') await showSteps(spec);
+    }
+    updateUrl(spec);
+  } catch (e) {
+    if (!(e instanceof Handled)) {
+      setResults(h('div', { class: 'notice bad', attrs: { role: 'alert' }, text: e.message }));
+    }
+  } finally {
+    busy(btn, false);
+    results.setAttribute('aria-busy', 'false');
+  }
+}
+async function showSteps(spec) {
+  try {
+    const ex = await api('explain', { puzzle: spec });
+    $('#steps').replaceChildren(...ex.steps.map(stepItem));
+    $('#explanation').hidden = false;
+  } catch { /* the answer is already on screen */ }
+}
+
+// ── Share links: ?p=base64url(JSON spec) ────────────────────────────────────
+function encodeShare(obj) {
+  let bin = '';
+  for (const b of new TextEncoder().encode(JSON.stringify(obj))) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeShare(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
+}
+function looksLikeSpec(s) {
+  return !!s && typeof s === 'object' && !Array.isArray(s) && !!s.query && typeof s.query === 'object'
+    && (Array.isArray(s.variables) || Array.isArray(s.draws));
+}
+function updateUrl(spec) {
+  const url = new URL(location.href);
+  url.searchParams.set('p', encodeShare(spec));
+  history.replaceState(null, '', url);
+}
+async function loadSpec(spec, text) {
+  const t = text || (await api('text', { puzzle: spec })).text;
+  setPuzzle({ variables: spec.variables || [], draws: spec.draws || [], text: t });
+  lastSpec = spec;
+}
+async function onShare() {
+  try {
+    updateUrl(await compileQuery());
+    const link = location.href;
+    try { await navigator.clipboard.writeText(link); toast('Share link copied.', 'ok'); }
+    catch { toast(`Share link: ${link}`, 'info', 12000); }
+  } catch (e) { if (!(e instanceof Handled)) toast(e.message, 'error'); }
+}
+
+// ── JSON editor ─────────────────────────────────────────────────────────────
+let jsonReturnFocus = null;
+async function openJson() {
+  jsonReturnFocus = document.activeElement;
+  let spec = lastSpec;
+  try { spec = await compileQuery(); } catch { /* show the last good spec */ }
+  const p = readPuzzle();
+  $('#json-text').value = JSON.stringify(spec || { variables: p.variables, draws: p.draws, constraints: [], query: {} }, null, 2);
+  $('#json-error').textContent = '';
+  $('#json-dialog').showModal();
+  $('#json-text').focus();
+}
+function closeJson() {
+  $('#json-dialog').close();
+  if (jsonReturnFocus) jsonReturnFocus.focus();
+}
+async function applyJson(ev) {
+  ev.preventDefault();
+  let spec;
+  try { spec = JSON.parse($('#json-text').value); } catch (e) { $('#json-error').textContent = `Invalid JSON: ${e.message}`; return; }
+  try {
+    await loadSpec(spec);
+    closeJson();
+    toast('Puzzle loaded.', 'ok');
+  } catch (e) {
+    const d = e.details && e.details[0];
+    const loc = d ? d.loc.filter(x => x !== 'body').join('.') : '';
+    $('#json-error').textContent = loc ? `${loc}: ${e.message}` : e.message;
+  }
+}
+
+// ── Practice ────────────────────────────────────────────────────────────────
+const LEVELS = ['easy', 'medium', 'hard'];
+const PROGRESS_KEY = 'ppe.practice.v1';
+const FRESH = { level: 0, streak: 0, best: 0, solved: 0, attempted: 0, misses: 0, clean: 0 };
+let progress = Object.assign({}, FRESH, store.get(PROGRESS_KEY, {}));
+let current = null;
+const HINT_KINDS = new Set(['variables', 'sample_space', 'condition', 'query', 'recurrence']);
+
+function renderProgress() {
+  progress.level = Math.max(0, Math.min(2, progress.level | 0));
+  $('#stat-streak').textContent = progress.streak;
+  $('#stat-best').textContent = progress.best;
+  $('#stat-solved').textContent = progress.solved;
+  $('#stat-attempted').textContent = progress.attempted;
+  $('#stat-level').textContent = `Level: ${LEVELS[progress.level]}`;
+  store.set(PROGRESS_KEY, progress);
+}
+function chosenDifficulty() {
+  const v = $('#practice-difficulty').value;
+  return v === 'adaptive' ? LEVELS[progress.level] : v;
+}
+async function newPuzzle(fromLibrary) {
+  const btn = $('#btn-new-puzzle');
+  busy(btn, true);
+  try {
+    const puzzle = fromLibrary || await api('generate', { family: $('#practice-family').value, difficulty: chosenDifficulty() });
+    current = { puzzle, steps: null, hintIndex: 0, attempted: false, solved: false, missed: false, usedHints: false, revealed: false };
+    $('#practice-card').hidden = false;
+    $('#practice-question').textContent = puzzle.question;
+    $('#practice-text').textContent = puzzle.text;
+    $('#practice-tier').textContent = puzzle.difficulty ? puzzle.difficulty.tier : 'library';
+    $('#practice-answer').value = '';
+    $('#practice-answer').removeAttribute('aria-invalid');
+    $('#practice-feedback').replaceChildren();
+    $('#hint-steps').replaceChildren();
+    $('#hints-card').hidden = true;
+    $('#btn-hint').disabled = false;
+    $('#practice-answer').focus();
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally { busy(btn, false); }
+}
+function feedback(kind, text) {
+  $('#practice-feedback').replaceChildren(h('div', { class: `notice ${kind}`, text }));
+}
+function checkAnswer(ev) {
+  ev.preventDefault();
+  if (!current) return;
+  const input = $('#practice-answer');
+  const guess = parseExact(input.value);
+  if (!guess) {
+    input.setAttribute('aria-invalid', 'true');
+    feedback('warn', 'Enter an exact fraction such as 3/8, an integer, or a decimal such as 0.375.');
+    input.focus();
+    return;
+  }
+  input.removeAttribute('aria-invalid');
+  const answer = parseExact(current.puzzle.answer);
+  const first = !current.attempted;
+  if (first) { progress.attempted++; current.attempted = true; }
+  if (answer && fracEq(guess, answer)) {
+    if (!current.solved && !current.revealed) {
+      current.solved = true;
+      progress.solved++;
+      progress.streak++;
+      progress.best = Math.max(progress.best, progress.streak);
+      progress.misses = 0;
+      if (first && !current.usedHints) {
+        progress.clean++;
+        if (progress.clean >= 3 && progress.level < 2) {
+          progress.level++; progress.clean = 0;
+          toast(`Level up: ${LEVELS[progress.level]}.`, 'ok');
+        }
+      } else progress.clean = 0;
+    }
+    feedback('ok', `Correct! The answer is ${current.puzzle.answer}.${current.usedHints ? ' (You used hints.)' : ''}`);
+  } else {
+    if (!current.missed && !current.solved && !current.revealed) {
+      current.missed = true;
+      progress.streak = 0; progress.clean = 0; progress.misses++;
+      if (progress.misses >= 2 && progress.level > 0) {
+        progress.level--; progress.misses = 0;
+        toast(`Level down: ${LEVELS[progress.level]}.`, 'info');
+      }
+    }
+    feedback('bad', `Not quite: ${fracText(guess)} is not the answer. Try again or take a hint.`);
+  }
+  renderProgress();
+}
+async function ensureSteps() {
+  if (!current.steps) current.steps = (await api('explain', { puzzle: current.puzzle.spec })).steps;
+  return current.steps;
+}
+async function onHint() {
+  if (!current) return;
+  try {
+    const hints = (await ensureSteps()).filter(s => HINT_KINDS.has(s.kind));
+    if (current.hintIndex < hints.length) {
+      current.usedHints = true;
+      $('#hint-steps').append(stepItem(hints[current.hintIndex++]));
+      $('#hints-card').hidden = false;
+    }
+    if (current.hintIndex >= hints.length) {
+      $('#btn-hint').disabled = true;
+      feedback('warn', 'That was the last hint. Show the solution to see the rest.');
+    }
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function onReveal() {
+  if (!current) return;
+  try {
+    const steps = await ensureSteps();
+    if (!current.solved && !current.revealed) {
+      if (!current.attempted) { progress.attempted++; current.attempted = true; }
+      if (!current.missed) { progress.streak = 0; progress.clean = 0; }
+    }
+    current.revealed = true;
+    $('#hint-steps').replaceChildren(...steps.map(stepItem));
+    $('#hints-card').hidden = false;
+    $('#btn-hint').disabled = true;
+    feedback('warn', `The answer is ${current.puzzle.answer}.`);
+    renderProgress();
+  } catch (e) { toast(e.message, 'error'); }
+}
+async function practiceToSolver() {
+  if (!current) return;
+  await loadSpec(current.puzzle.spec, current.puzzle.text);
+  selectTab('solve', true);
+}
+
+// ── Library ─────────────────────────────────────────────────────────────────
+let library = null;
+async function loadLibrary() {
+  if (library) return;
+  try {
+    library = await api('library');
+    renderLibrary();
+  } catch (e) { toast(e.message, 'error'); }
+}
+function renderLibrary() {
+  const q = $('#library-search').value.trim().toLowerCase();
+  const items = library.filter(p => !q || [p.title, p.question, p.query, ...(p.tags || [])].join(' ').toLowerCase().includes(q));
+  $('#library-count').textContent = `${items.length} of ${library.length} puzzles`;
+  $('#library-list').replaceChildren(...items.map(p => h('article', { class: 'card library-item', attrs: { 'aria-labelledby': `lib-${p.id}` } },
+    h('h3', { id: `lib-${p.id}`, text: p.title }),
+    h('div', { class: 'tags' }, (p.tags || []).map(t => h('span', { class: 'tag', text: t }))),
+    h('p', { text: p.question }),
+    h('code', { text: p.query }),
+    h('div', { class: 'actions' },
+      h('button', { class: 'btn small btn-open', type: 'button', attrs: { 'aria-label': `Open ${p.title} in the solver` }, on: { click: () => openLibrary(p) } }, 'Open in solver'),
+      h('button', { class: 'btn small btn-practise', type: 'button', attrs: { 'aria-label': `Practise ${p.title}` }, on: { click: () => practiseLibrary(p) } }, 'Practise'),
+      h('details', {}, h('summary', { text: 'Answer' }), h('strong', { class: 'library-answer', text: p.answer }))),
+  )));
+}
+async function openLibrary(p) {
+  await loadSpec(p.spec, p.query);
+  selectTab('solve', true);
+  await onSolve();
+}
+function practiseLibrary(p) {
+  selectTab('practice', true);
+  newPuzzle({ question: p.question, text: p.query, answer: p.answer, spec: p.spec });
+}
+
+// ── Tabs, theme and start-up ────────────────────────────────────────────────
+const TABS = ['solve', 'practice', 'library'];
+function selectTab(name, focus = false) {
+  for (const t of TABS) {
+    const tab = $(`#tab-${t}`);
+    const on = t === name;
+    tab.setAttribute('aria-selected', String(on));
+    tab.tabIndex = on ? 0 : -1;
+    $(`#view-${t}`).hidden = !on;
+    if (on && focus) tab.focus();
+  }
+  if (location.hash !== `#${name}`) history.replaceState(null, '', `${location.pathname}${location.search}#${name}`);
+  if (name === 'library') loadLibrary();
+}
+$('#tabs').addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) selectTab(t.id.slice(4)); });
+$('#tabs').addEventListener('keydown', e => {
+  const i = TABS.indexOf((document.activeElement.id || '').slice(4));
+  if (i < 0) return;
+  const j = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[e.key];
+  if (j !== undefined) { e.preventDefault(); selectTab(TABS[j], true); }
+});
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#btn-theme').setAttribute('aria-pressed', String(theme === 'dark'));
+}
+$('#btn-theme').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  store.set('ppe.theme', next);
+});
+applyTheme(store.get('ppe.theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+
+function addRow(list, row) { list.append(row); $('input', row).focus(); }
+$('#btn-add-coin').addEventListener('click', () => addRow($('#var-list'), varRow({ name: nextName('c'), domain: ['H', 'T'] })));
+$('#btn-add-die').addEventListener('click', () => addRow($('#var-list'), varRow({ name: nextName('d'), domain: D6 })));
+$('#btn-add-var').addEventListener('click', () => addRow($('#var-list'), varRow({ name: nextName('x'), domain: ['a', 'b'] })));
+$('#btn-add-draw').addEventListener('click', () => addRow($('#draw-list'), drawRow({ name: nextName('draw').replace(/1$/, ''), population: { red: 3, blue: 2 }, n: 2 })));
+$('#solve-form').addEventListener('submit', onSolve);
+$('#query-input').addEventListener('input', clearQueryError);
+$('#btn-share').addEventListener('click', onShare);
+$('#btn-json').addEventListener('click', openJson);
+$('#json-form').addEventListener('submit', applyJson);
+$('#btn-json-cancel').addEventListener('click', closeJson);
+$('#btn-reset').addEventListener('click', () => {
+  setPuzzle(DEFAULT);
+  setResults(h('p', { class: 'placeholder', text: 'Puzzle reset.' }));
+  $('#explanation').hidden = true;
+});
+$('#examples').append(...EXAMPLES.map(([label, vars, draws, text]) => h('button', {
+  class: 'chip', type: 'button', title: text, attrs: { 'aria-label': `Example: ${label}, ${text}` },
+  on: { click: () => { setPuzzle({ variables: vars, draws, text }); onSolve(); } },
+}, label)));
+$('#btn-new-puzzle').addEventListener('click', () => newPuzzle());
+$('#practice-form').addEventListener('submit', checkAnswer);
+$('#btn-hint').addEventListener('click', onHint);
+$('#btn-reveal').addEventListener('click', onReveal);
+$('#btn-practice-open').addEventListener('click', practiceToSolver);
+$('#btn-reset-progress').addEventListener('click', () => {
+  progress = Object.assign({}, FRESH);
+  renderProgress();
+  toast('Progress reset.', 'info');
+});
+$('#library-search').addEventListener('input', () => { if (library) renderLibrary(); });
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !$('#view-solve').hidden) { e.preventDefault(); onSolve(); }
+});
+
+async function start() {
+  const backend = CONFIG.backend === 'pyodide' ? PyodideBackend : HttpBackend;
+  $('#backend-badge').textContent = `Solver: ${backend.label}`;
+  if (CONFIG.backend === 'pyodide') $('#api-docs').hidden = true;
+  backendReady = backend.init();
+  setPuzzle(DEFAULT);
+  renderProgress();
+  const hash = location.hash.slice(1);
+  selectTab(TABS.includes(hash) ? hash : 'solve');
+  api('health').then(hl => { $('#footer-version').textContent = `ppe ${hl.version}`; }).catch(() => {});
+  const shared = new URLSearchParams(location.search).get('p');
+  if (!shared) return;
+  let spec = null;
+  try { spec = decodeShare(shared); } catch { /* reported below */ }
+  if (!looksLikeSpec(spec)) { toast('The share link does not contain a valid puzzle.', 'error'); return; }
+  try {
+    await loadSpec(spec);
+  } catch (e) {
+    setPuzzle(DEFAULT);
+    toast(`The share link could not be loaded: ${e.message}`, 'error');
+    return;
+  }
+  await onSolve();
+}
+start();
+</script>
+</body>
+</html>

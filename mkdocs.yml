@@ -1,0 +1,75 @@
+site_name: Probability Puzzle Engine
+site_description: Solve, explain and generate discrete probability puzzles with exact answers.
+repo_url: https://github.com/Space-Paragon1/Probability-puzzle-Engine
+repo_name: Probability-puzzle-Engine
+edit_uri: edit/main/docs/
+strict: true
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      toggle: {icon: material/weather-night, name: Dark theme}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      toggle: {icon: material/weather-sunny, name: Light theme}
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Playground: playground.md
+  - Guide:
+      - Text syntax: text-syntax.md
+      - JSON DSL reference: dsl.md
+      - Solvers: solvers.md
+      - Puzzle generation: generation.md
+      - Cookbook: cookbook.md
+  - Interfaces:
+      - Command line: cli.md
+      - REST API: rest-api.md
+      - Python API: python-api.md
+  - Benchmarks: benchmarks.md
+  - Project:
+      - Changelog: changelog.md
+      - Contributing: contributing.md
+      - Stability policy: stability.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.arithmatex: {generic: true}
+
+extra_javascript:
+  - javascripts/katex.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.js
+  - https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/contrib/auto-render.min.js
+extra_css:
+  - https://cdn.jsdelivr.net/npm/katex@0.16.47/dist/katex.min.css
+
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            show_source: false
+            show_root_heading: true
+            heading_level: 3
+            members_order: source
+            docstring_style: google
