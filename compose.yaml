@@ -1,0 +1,13 @@
+services:
+  ppe:
+    build: .
+    image: probability-puzzle-engine
+    ports:
+      - "8000:8000"
+    environment:
+      PPE_MAX_STATES: "10000000"
+      PPE_REQUEST_TIMEOUT: "20"
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

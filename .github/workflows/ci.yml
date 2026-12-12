@@ -24,8 +24,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -e ".[dev]"
-      - run: python -m ruff check src tests benchmarks
-      - run: python -m ruff format --check src tests benchmarks
+      - run: python -m ruff check src tests benchmarks scripts
+      - run: python -m ruff format --check src tests benchmarks scripts
       - run: python -m mypy
 
   test:
@@ -87,3 +87,62 @@ jobs:
       - run: python -m pip install -e ".[dev]" playwright
       - run: python -m playwright install --with-deps chromium
       - run: python -m pytest -m e2e -v
+
+  playground:
+    name: Playground in the browser (Pyodide)
+    runs-on: ubuntu-latest
+    env:
+      PYODIDE_VERSION: "0.29.5"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[dev]" playwright build
+      - run: python -m playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        id: pyodide
+        with:
+          path: ~/pyodide
+          key: pyodide-${{ env.PYODIDE_VERSION }}
+      - name: Download Pyodide
+        if: steps.pyodide.outputs.cache-hit != 'true'
+        run: |
+          curl -sSL "https://github.com/pyodide/pyodide/releases/download/${PYODIDE_VERSION}/pyodide-${PYODIDE_VERSION}.tar.bz2" \
+            | tar xj -C ~
+      - run: python -m pytest tests/e2e/test_playground.py -v
+        env:
+          PPE_PYODIDE_DIR: /home/runner/pyodide
+
+  docs:
+    name: Docs (mkdocs --strict)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e ".[docs]"
+      - run: python scripts/gen_docs.py
+      - run: python -m mkdocs build --strict
+        env:
+          NO_MKDOCS_2_WARNING: "1"
+
+  docker:
+    name: Container smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait
+      - name: Query the running container
+        run: |
+          curl -sf localhost:8000/v1/health
+          curl -sf localhost:8000/v1/solve -H 'content-type: application/json' \
+            -d '{"variables":[{"name":"c1","domain":["H","T"]}],"query":{"type":"value_eq","var":"c1","value":"H"}}' \
+            | grep -q '"fraction":"1/2"'
+          curl -sf localhost:8000/ | grep -q "Probability Puzzle Engine"
+          test "$(docker compose exec -T ppe id -u)" = "10001"
+      - if: always()
+        run: docker compose logs && docker compose down

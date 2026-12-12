@@ -30,3 +30,11 @@ playwright-report/
 Thumbs.db
 .idea/
 .vscode/
+
+# Generated docs pages (scripts/gen_docs.py)
+/docs/cookbook.md
+/docs/schema.json
+/docs/benchmarks.md
+/docs/changelog.md
+/docs/contributing.md
+/site/
