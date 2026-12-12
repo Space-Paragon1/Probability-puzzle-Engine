@@ -45,6 +45,9 @@ dev = [
   "mypy>=1.10",
 ]
 
+[project.scripts]
+ppe = "ppe.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/Space-Paragon1/Probability-puzzle-Engine"
 Repository = "https://github.com/Space-Paragon1/Probability-puzzle-Engine"

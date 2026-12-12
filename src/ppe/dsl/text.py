@@ -390,6 +390,12 @@ class _Parser:
             self.i += 1
             if t.text in self.names:
                 return _Name(t.text)
+            if self.domains and not any(t.text in d for d in self.domains.values()):
+                raise self.error(
+                    f"unknown name {t.text!r}: not a variable or a value of any variable "
+                    "(quote it to use it as text)",
+                    t,
+                )
             return _Lit(t.text)
         raise self.error("expected a number, a name or '('")
 

@@ -24,8 +24,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -e ".[dev]"
-      - run: python -m ruff check src tests
-      - run: python -m ruff format --check src tests
+      - run: python -m ruff check src tests benchmarks
+      - run: python -m ruff format --check src tests benchmarks
       - run: python -m mypy
 
   test:
@@ -67,6 +67,9 @@ jobs:
           python -m venv /tmp/clean
           /tmp/clean/bin/pip install dist/*.whl
           cd /tmp && /tmp/clean/bin/python -c "import ppe; print(ppe.__version__)"
+          /tmp/clean/bin/ppe --version
+          /tmp/clean/bin/ppe solve --dice 2 "P(d1 + d2 == 7 | d1 != d2)"
+          /tmp/clean/bin/ppe solve --dice 2 -m mc --samples 30000 "P(d1 == d2)"
       - uses: actions/upload-artifact@v4
         with:
           name: dist

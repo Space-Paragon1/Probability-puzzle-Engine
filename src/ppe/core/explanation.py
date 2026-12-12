@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from fractions import Fraction
 from typing import Any
 
-from ppe.core.result import ExactSolveResult, format_fraction
+from ppe.core.result import ExactSolveResult, format_count, format_fraction
 from ppe.dsl.schema import (
     CountConstraint,
     EventNode,
@@ -136,7 +136,7 @@ def build_explanation(
 
     # 2. Sample space
     counts = result.counts
-    space = f"{counts['total']:,} states with positive probability"
+    space = f"{format_count(counts['total'])} states with positive probability"
     if not result.weighted:
         space += ", all equally likely"
     method_note = {
@@ -171,7 +171,8 @@ def build_explanation(
     if puzzle.constraints:
         cond = "\n".join(printer.event(c) for c in puzzle.constraints)
         g = result.mass_given
-        text = f"{cond}\n{counts['given']:,} of {counts['total']:,} states satisfy it"
+        given, total = format_count(counts["given"]), format_count(counts["total"])
+        text = f"{cond}\n{given} of {total} states satisfy it"
         text += f"; P(condition) = {format_fraction(g)}."
         steps.append(
             Step(
@@ -212,7 +213,8 @@ def build_explanation(
         ans = result.fraction
         if puzzle.constraints:
             text = (
-                f"{counts['hit']:,} of the {counts['given']:,} states that satisfy the "
+                f"{format_count(counts['hit'])} of the {format_count(counts['given'])} states "
+                "that satisfy the "
                 "condition also satisfy the query."
             )
             if result.weighted:
