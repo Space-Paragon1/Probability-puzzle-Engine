@@ -12,7 +12,7 @@ from ppe.dsl.schema import SCHEMA_VERSION, PuzzleSpec
 from ppe.generate import generate, generate_batch
 from ppe.solve import explain, parse, solve
 
-__version__ = "0.6.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "SCHEMA_VERSION",
