@@ -155,7 +155,11 @@ class _Sampler:
         self.static: dict[int, tuple[list[int], list[float]]] = {}
         for v in model.vars:
             if v.probs is not None:
-                js = [j for j, p in enumerate(v.probs) if p and (v.index not in allowed or j in allowed[v.index])]
+                js = [
+                    j
+                    for j, p in enumerate(v.probs)
+                    if p and (v.index not in allowed or j in allowed[v.index])
+                ]
                 cum: list[float] = []
                 acc = 0.0
                 for j in js:
@@ -230,7 +234,6 @@ def solve_monte_carlo(
         qp = comp.event(puzzle.query)
         target = lambda a: 1 if qp(a) else 0  # noqa: E731
 
-    z = z_score(confidence)
     start = time.perf_counter()
     trials = accepted = hits = 0
     sw = sw2 = swt = swt2 = s2t = s2tt = 0.0
@@ -243,7 +246,7 @@ def solve_monte_carlo(
             if w == 0.0 or not all(p(a) for p in preds):
                 continue
             accepted += 1
-            t = float(target(a))  # type: ignore[arg-type]
+            t = float(target(a))
             if t:
                 hits += 1
             sw += w

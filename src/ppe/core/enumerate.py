@@ -35,14 +35,14 @@ def iter_weighted_states(model: Model) -> Iterator[tuple[Assignment, int]]:
             ws, _ = _int_weights(v.probs)
             lists.append([(x, w) for x, w in zip(v.values, ws, strict=True) if w])
         if not model.weighted:
-            for combo in product(*(tuple(x for x, _ in lst) for lst in lists)):
-                yield combo, 1
+            for values in product(*(tuple(x for x, _ in lst) for lst in lists)):
+                yield values, 1
             return
-        for combo in product(*lists):
+        for pairs in product(*lists):
             w = 1
-            for _, wi in combo:
+            for _, wi in pairs:
                 w *= wi
-            yield tuple(x for x, _ in combo), w
+            yield tuple(x for x, _ in pairs), w
         return
     yield from _dfs(model)
 

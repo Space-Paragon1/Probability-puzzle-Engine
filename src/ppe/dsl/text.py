@@ -41,8 +41,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pydantic import TypeAdapter
-
 from ppe.dsl.schema import (
     AbsExpr,
     AddExpr,
@@ -53,12 +51,11 @@ from ppe.dsl.schema import (
     CountConstraint,
     CountExpr,
     DistributionQuery,
-    Event,
     EventNode,
     ExpectationQuery,
     ExprNode,
-    IndicatorExpr,
     Increasing,
+    IndicatorExpr,
     InSet,
     MaxCompare,
     MaxExpr,
@@ -117,7 +114,8 @@ def tokenize(text: str) -> list[Tok]:
             break
         m = _TOKEN.match(text, pos)
         if not m or m.end() == pos:
-            raise ParseError(f"unexpected character {text[pos].strip() or ' '!r}", text, pos)
+            bad = pos + len(text[pos:]) - len(text[pos:].lstrip())
+            raise ParseError(f"unexpected character {text[bad]!r}", text, bad)
         kind = m.lastgroup
         assert kind is not None
         start = m.start(kind)
@@ -142,11 +140,14 @@ class _Lit:
 
 
 class _Parser:
-    def __init__(self, text: str, var_names: Iterable[str]) -> None:
+    def __init__(
+        self, text: str, var_names: Iterable[str], domains: dict[str, list[str]] | None = None
+    ) -> None:
         self.text = text
         self.toks = tokenize(text)
         self.i = 0
         self.names = set(var_names)
+        self.domains = domains or {}
 
     # token helpers ------------------------------------------------------------
 
@@ -230,7 +231,7 @@ class _Parser:
             return NotEvent(arg=self.not_event())
         return self.primary_event()
 
-    def primary_event(self) -> EventNode:  # noqa: PLR0911
+    def primary_event(self) -> EventNode:
         t = self.tok
         if t.kind == "op" and t.text == "(":
             save = self.i
@@ -301,13 +302,15 @@ class _Parser:
         right = self.expr()
         return self.make_comparison(left, op, right)
 
-    def make_comparison(self, left: Any, op: str, right: Any) -> EventNode:  # noqa: PLR0911
+    def make_comparison(self, left: Any, op: str, right: Any) -> EventNode:
         flip = {"==": "==", "!=": "!=", ">=": "<=", "<=": ">=", ">": "<", "<": ">"}
         if isinstance(left, _Lit) and not isinstance(right, _Lit):
             left, right, op = right, left, flip[op]
         if isinstance(left, _Name) and isinstance(right, _Lit) and op in ("==", "!="):
-            node: EventNode = ValueConstraint(var=left.name, value=str(right.value))
-            return node if op == "==" else NotEvent(arg=node)
+            dom = self.domains.get(left.name)
+            if dom is None or str(right.value) in dom or not isinstance(right.value, int):
+                node: EventNode = ValueConstraint(var=left.name, value=str(right.value))
+                return node if op == "==" else NotEvent(arg=node)
         if isinstance(left, _Name) and isinstance(right, _Name):
             return VarCompare(left=left.name, op=op, right=right.name)  # type: ignore[arg-type]
         if isinstance(right, _Lit) and isinstance(right.value, int):
@@ -355,7 +358,8 @@ class _Parser:
         while self.accept("*"):
             right = self.unary()
             a, b = self.expr_node(left), self.expr_node(right)
-            left = MulExpr(args=(a.args if isinstance(a, MulExpr) else [a]) + [b])
+            args: list[ExprNode] = [*a.args] if isinstance(a, MulExpr) else [a]
+            left = MulExpr(args=[*args, b])
         return left
 
     def unary(self) -> Any:
@@ -366,7 +370,7 @@ class _Parser:
             return SubExpr(left=ConstExpr(value=0), right=self.expr_node(inner))
         return self.atom()
 
-    def atom(self) -> Any:  # noqa: PLR0911
+    def atom(self) -> Any:
         t = self.tok
         if t.kind == "num":
             self.i += 1
@@ -393,9 +397,9 @@ class _Parser:
         t = self.tok
         self.i += 2  # name and "("
         if fn in ("max", "min"):
-            args = [self.expr_node(self.expr())]
+            args = self.call_args()
             while self.accept(","):
-                args.append(self.expr_node(self.expr()))
+                args.extend(self.call_args())
             self.expect(")")
             return MaxExpr(args=args) if fn == "max" else MinExpr(args=args)
         if fn == "sum":
@@ -420,6 +424,12 @@ class _Parser:
             self.expect(")")
             return IndicatorExpr(event=ev)
         raise self.error(f"unknown function {fn!r}", t)
+
+    def call_args(self) -> list[ExprNode]:
+        """One argument, or a range of variables such as ``d1..d5``."""
+        if self.tok.kind == "name" and self.toks[self.i + 1].text == "..":
+            return [VarExpr(name=n) for n in self.var_item()]
+        return [self.expr_node(self.expr())]
 
     def expr_node(self, x: Any) -> ExprNode:
         if isinstance(x, _Name):
@@ -492,9 +502,15 @@ def expand_range(first: str, last: str, text: str = "", pos: int = 0) -> list[st
     return [f"{m1.group(1)}{i}" for i in range(a, b + 1)]
 
 
-def parse_query(text: str, var_names: Iterable[str]) -> tuple[Any, list[EventNode]]:
-    """Parse ``P(...)``/``E[...]`` text into ``(query node, extra constraints)``."""
-    return _Parser(text, var_names).query()
+def parse_query(
+    text: str, var_names: Iterable[str], domains: dict[str, list[str]] | None = None
+) -> tuple[Any, list[EventNode]]:
+    """Parse ``P(...)``/``E[...]`` text into ``(query node, extra constraints)``.
+
+    With ``domains``, ``d1 == 7`` for a value outside the domain of a numeric variable
+    becomes a numeric comparison (probability 0) instead of a validation error.
+    """
+    return _Parser(text, var_names, domains).query()
 
 
 def parse_event(text: str, var_names: Iterable[str]) -> EventNode:
@@ -506,16 +522,13 @@ def parse_event(text: str, var_names: Iterable[str]) -> EventNode:
 
 def apply_query(spec: PuzzleSpec, text: str, *, keep_constraints: bool = False) -> PuzzleSpec:
     """Return a copy of ``spec`` whose query (and condition) come from ``text``."""
-    names = [n for n, _ in spec.all_variables()]
-    query, cond = parse_query(text, names)
+    domains = dict(spec.all_variables())
+    query, cond = parse_query(text, list(domains), domains)
     data = spec.model_dump(mode="json", exclude_none=True)
     base = data["constraints"] if keep_constraints else []
     data["constraints"] = base + [c.model_dump(mode="json", exclude_none=True) for c in cond]
     data["query"] = query.model_dump(mode="json", exclude_none=True)
     return PuzzleSpec.model_validate(data)
-
-
-_EVENT_ADAPTER: TypeAdapter[Any] = TypeAdapter(Event)
 
 
 # ── Printer ─────────────────────────────────────────────────────────────────────
@@ -571,13 +584,13 @@ class Printer:
             return f"== {self.lit(vs[0])}"
         return "in {" + ", ".join(self.lit(v) for v in vs) + "}"
 
-    def event(self, e: EventNode, parent: str = "") -> str:  # noqa: PLR0911
+    def event(self, e: EventNode, parent: str = "") -> str:
         if isinstance(e, CountConstraint):
             return f"count({format_vars(e.vars)} {self.values(e.values)}) {e.op} {e.k}"
         if isinstance(e, ValueConstraint):
             return f"{e.var} == {self.lit(e.value)}"
         if isinstance(e, SumConstraint):
-            if len(e.vars) <= 3:
+            if 2 <= len(e.vars) <= 3:
                 return f"{' + '.join(e.vars)} {e.op} {e.k}"
             return f"sum({format_vars(e.vars)}) {e.op} {e.k}"
         if isinstance(e, MaxCompare):
@@ -617,7 +630,7 @@ class Printer:
             return f"not ({inner})"
         raise TypeError(type(e).__name__)  # pragma: no cover
 
-    def expr(self, x: ExprNode, parent: str = "") -> str:  # noqa: PLR0911
+    def expr(self, x: ExprNode, parent: str = "") -> str:
         if isinstance(x, ConstExpr):
             if isinstance(x.value, int):
                 return f"({x.value})" if x.value < 0 and parent else str(x.value)
@@ -625,7 +638,7 @@ class Printer:
         if isinstance(x, VarExpr):
             return x.name
         if isinstance(x, SumExpr):
-            if len(x.vars) <= 3:
+            if 2 <= len(x.vars) <= 3:
                 s = " + ".join(x.vars)
                 return f"({s})" if parent in ("mul", "sub_r", "sub_l") else s
             return f"sum({format_vars(x.vars)})"

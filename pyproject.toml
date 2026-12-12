@@ -85,10 +85,12 @@ select = [
 ]
 ignore = [
   "RUF001", "RUF002", "RUF003",  # unicode symbols (∈, ≥, ×) are intentional in text output
+  "N818",                        # exception names such as StateSpaceTooLarge read better
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004", "N802"]
+"src/ppe/dsl/schema.py" = ["UP007"]  # explicit Union keeps the large discriminated unions readable
 
 [tool.ruff.format]
 quote-style = "double"

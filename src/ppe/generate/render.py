@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from fractions import Fraction
 
+from ppe.core.result import format_fraction
 from ppe.dsl.schema import (
     AllDistinct,
     AndEvent,
@@ -37,7 +38,6 @@ from ppe.dsl.schema import (
     VarianceQuery,
     is_int_literal,
 )
-from ppe.core.result import format_fraction
 from ppe.dsl.text import Printer, format_vars
 
 NUMBERS = [
@@ -109,7 +109,9 @@ class _Ctx:
         return format_vars(list(names))
 
     def _dice_like(self, names: Sequence[str]) -> bool:
-        return all(self.domains[n] == [str(i) for i in range(1, len(self.domains[n]) + 1)] for n in names)
+        return all(
+            self.domains[n] == [str(i) for i in range(1, len(self.domains[n]) + 1)] for n in names
+        )
 
 
 def _describe_setup(ctx: _Ctx) -> str:
@@ -137,8 +139,7 @@ def _describe_setup(ctx: _Ctx) -> str:
             else f" ({format_vars(d.var_names)})"
         )
         parts.append(
-            f"{num(d.n).capitalize()} {what} drawn without replacement from {total} "
-            f"({pop}){order}."
+            f"{num(d.n).capitalize()} {what} drawn without replacement from {total} ({pop}){order}."
         )
     return " ".join(parts)
 
@@ -182,11 +183,13 @@ def _describe_group(ctx: _Ctx, g: list[VariableSpec]) -> str:
     if uniform:
         return f"{names} {'is' if n == 1 else 'are each'} chosen uniformly from {{{dom}}}."
     weights = ", ".join(f"{x}: {format_fraction(p)}" for x, p in zip(v.domain, ps, strict=True))
-    return f"{names} {'takes' if n == 1 else 'each take'} a value in {{{dom}}} with probabilities {weights}."
+    verb = "takes" if n == 1 else "each take"
+    return f"{names} {verb} a value in {{{dom}}} with probabilities {weights}."
 
 
 def _describe_dependent(v: VariableSpec) -> str:
-    assert v.parents and v.cpt is not None
+    assert v.parents
+    assert v.cpt is not None
     table = v.conditional_probabilities()
     rows = []
     for key, ps in table.items():
@@ -203,7 +206,7 @@ def _describe_dependent(v: VariableSpec) -> str:
     return f"Then {v.name} depends on {', '.join(v.parents)}: " + "; ".join(rows) + "."
 
 
-def event_phrase(ctx: _Ctx, e: EventNode) -> str:  # noqa: PLR0911, PLR0912
+def event_phrase(ctx: _Ctx, e: EventNode) -> str:
     p = ctx.printer
     if isinstance(e, CountConstraint):
         names = e.vars
@@ -244,7 +247,11 @@ def event_phrase(ctx: _Ctx, e: EventNode) -> str:  # noqa: PLR0911, PLR0912
     if isinstance(e, MinCompare):
         return f"the lowest of {ctx.group_noun(e.vars)} {CMP_WORDS[e.op]} {e.k}"
     if isinstance(e, VarCompare):
-        return f"{e.left} {CMP_WORDS[e.op]} {e.right}" if e.op != "==" else f"{e.left} equals {e.right}"
+        return (
+            f"{e.left} {CMP_WORDS[e.op]} {e.right}"
+            if e.op != "=="
+            else f"{e.left} equals {e.right}"
+        )
     if isinstance(e, AllDistinct):
         return f"{ctx.group_noun(e.vars)} are all different"
     if isinstance(e, Increasing):
@@ -259,7 +266,9 @@ def event_phrase(ctx: _Ctx, e: EventNode) -> str:  # noqa: PLR0911, PLR0912
         pat = tuple(sorted(e.pattern, reverse=True))
         if len(e.vars) == 5 and pat in POKER:
             return f"the hand is {POKER[pat]}"
-        return f"the values of {format_vars(e.vars)} repeat in the pattern {'+'.join(map(str, pat))}"
+        return (
+            f"the values of {format_vars(e.vars)} repeat in the pattern {'+'.join(map(str, pat))}"
+        )
     if isinstance(e, AndEvent):
         if not e.args:
             return "anything happens"
@@ -271,8 +280,10 @@ def event_phrase(ctx: _Ctx, e: EventNode) -> str:  # noqa: PLR0911, PLR0912
     if isinstance(e, NotEvent):
         return f"it is not the case that {event_phrase(ctx, e.arg)}"
     if isinstance(e, Compare):
-        return p.event(e).replace("==", "=").replace("!=", "≠").replace(">=", "≥").replace("<=", "≤")
-    return p.event(e)  # pragma: no cover
+        return (
+            p.event(e).replace("==", "=").replace("!=", "≠").replace(">=", "≥").replace("<=", "≤")
+        )
+    raise TypeError(type(e).__name__)  # pragma: no cover
 
 
 def expr_phrase(ctx: _Ctx, x: ExprNode) -> str:

@@ -235,19 +235,17 @@ class IndicatorExpr(_Model):
 
 
 Expr = Annotated[
-    Union[
-        ConstExpr,
-        VarExpr,
-        SumExpr,
-        CountExpr,
-        MaxExpr,
-        MinExpr,
-        AddExpr,
-        SubExpr,
-        MulExpr,
-        AbsExpr,
-        IndicatorExpr,
-    ],
+    ConstExpr
+    | VarExpr
+    | SumExpr
+    | CountExpr
+    | MaxExpr
+    | MinExpr
+    | AddExpr
+    | SubExpr
+    | MulExpr
+    | AbsExpr
+    | IndicatorExpr,
     Field(discriminator="type"),
 ]
 
@@ -386,23 +384,21 @@ class NotEvent(_Model):
 
 
 Event = Annotated[
-    Union[
-        CountConstraint,
-        ValueConstraint,
-        SumConstraint,
-        VarCompare,
-        InSet,
-        AllDistinct,
-        MaxCompare,
-        MinCompare,
-        Increasing,
-        Run,
-        Multiplicities,
-        Compare,
-        AndEvent,
-        OrEvent,
-        NotEvent,
-    ],
+    CountConstraint
+    | ValueConstraint
+    | SumConstraint
+    | VarCompare
+    | InSet
+    | AllDistinct
+    | MaxCompare
+    | MinCompare
+    | Increasing
+    | Run
+    | Multiplicities
+    | Compare
+    | AndEvent
+    | OrEvent
+    | NotEvent,
     Field(discriminator="type"),
 ]
 
@@ -439,26 +435,24 @@ ValueQuery = Union[ExpectationQuery, VarianceQuery, DistributionQuery]
 VALUE_QUERY_TYPES = (ExpectationQuery, VarianceQuery, DistributionQuery)
 
 Query = Annotated[
-    Union[
-        CountConstraint,
-        ValueConstraint,
-        SumConstraint,
-        VarCompare,
-        InSet,
-        AllDistinct,
-        MaxCompare,
-        MinCompare,
-        Increasing,
-        Run,
-        Multiplicities,
-        Compare,
-        AndEvent,
-        OrEvent,
-        NotEvent,
-        ExpectationQuery,
-        VarianceQuery,
-        DistributionQuery,
-    ],
+    CountConstraint
+    | ValueConstraint
+    | SumConstraint
+    | VarCompare
+    | InSet
+    | AllDistinct
+    | MaxCompare
+    | MinCompare
+    | Increasing
+    | Run
+    | Multiplicities
+    | Compare
+    | AndEvent
+    | OrEvent
+    | NotEvent
+    | ExpectationQuery
+    | VarianceQuery
+    | DistributionQuery,
     Field(discriminator="type"),
 ]
 
@@ -595,7 +589,7 @@ class _SemanticChecker:
         q = spec.query
         if isinstance(q, VALUE_QUERY_TYPES):
             kind = self.expr(q.expr, "query.expr")
-            if kind != "num":
+            if kind != "num" and not isinstance(q, DistributionQuery):
                 raise ValueError("query.expr: expectation and variance need a numeric expression")
         else:
             self.event(q, "query")
@@ -606,7 +600,8 @@ class _SemanticChecker:
         self.domains[name] = domain
 
     def _check_parents(self, v: VariableSpec, i: int) -> None:
-        assert v.parents is not None and v.cpt is not None
+        assert v.parents is not None
+        assert v.cpt is not None
         path = f"variables[{i}]"
         parent_domains = []
         for p in v.parents:
@@ -704,8 +699,7 @@ class _SemanticChecker:
             self._vars(e.vars, f"{path}.vars")
             if any(m < 1 for m in e.pattern) or sum(e.pattern) != len(e.vars):
                 raise ValueError(
-                    f"{path}.pattern: multiplicities must be positive and add up to "
-                    f"{len(e.vars)}"
+                    f"{path}.pattern: multiplicities must be positive and add up to {len(e.vars)}"
                 )
         elif isinstance(e, Compare):
             lk = self.expr(e.left, f"{path}.left")

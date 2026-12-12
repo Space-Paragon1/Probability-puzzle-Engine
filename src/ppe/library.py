@@ -273,8 +273,7 @@ GOLDEN: list[GoldenPuzzle] = [
     GoldenPuzzle(
         "de-mere-double-six",
         "De Méré: a double six in 24 rolls",
-        "A pair of dice is rolled 24 times. What is the probability of at least one double "
-        "six?",
+        "A pair of dice is rolled 24 times. What is the probability of at least one double six?",
         "P(count(r1..r24 == 66) >= 1)",
         str(1 - Fraction(35, 36) ** 24),
         [{"name": f"r{i}", "domain": ["66", "other"], "weights": [1, 35]} for i in range(1, 25)],

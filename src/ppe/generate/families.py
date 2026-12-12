@@ -38,7 +38,9 @@ def _names(vs: list[Spec]) -> list[str]:
     return [v["name"] for v in vs]
 
 
-def _spec(variables: list[Spec], constraints: list[Spec], query: Spec, draws: list[Spec] | None = None) -> PuzzleSpec:
+def _spec(
+    variables: list[Spec], constraints: list[Spec], query: Spec, draws: list[Spec] | None = None
+) -> PuzzleSpec:
     return PuzzleSpec.model_validate(
         {"variables": variables, "draws": draws or [], "constraints": constraints, "query": query}
     )
@@ -96,7 +98,12 @@ def dice(rng: random.Random, level: int) -> PuzzleSpec:
             "k": 1,
         }
     elif c < 0.8:
-        cond = {"type": "var_cmp", "left": names[0], "op": rng.choice(["!=", ">", "<"]), "right": names[1]}
+        cond = {
+            "type": "var_cmp",
+            "left": names[0],
+            "op": rng.choice(["!=", ">", "<"]),
+            "right": names[1],
+        }
     else:
         cond = {"type": "max_cmp", "vars": names, "op": ">=", "k": rng.randint(2, sides)}
     q = rng.random()
@@ -178,15 +185,29 @@ def bayes(rng: random.Random, level: int) -> PuzzleSpec:
     if rng.random() < 0.5:
         # Coins of different biases; observe some flips.
         hyps = rng.choice([["fair", "biased"], ["fair", "biased", "double"]][: 1 + (level > 0)])
-        bias = {"fair": ["1/2", "1/2"], "biased": rng.choice([["3/4", "1/4"], ["2/3", "1/3"]]), "double": [1, 0]}
+        bias = {
+            "fair": ["1/2", "1/2"],
+            "biased": rng.choice([["3/4", "1/4"], ["2/3", "1/3"]]),
+            "double": [1, 0],
+        }
         prior: Spec = {"name": "coin", "domain": hyps}
         if level >= 1 and rng.random() < 0.5:
             prior["weights"] = [rng.randint(1, 3) for _ in hyps]
         flips = rng.randint(1, 1 + level)
         vs: list[Spec] = [prior]
         for i in range(1, flips + 1):
-            vs.append({"name": f"f{i}", "domain": ["H", "T"], "parents": ["coin"], "cpt": {h: bias[h] for h in hyps}})
-        obs = [{"type": "value_eq", "var": f"f{i}", "value": rng.choice(["H", "H", "T"])} for i in range(1, flips + 1)]
+            vs.append(
+                {
+                    "name": f"f{i}",
+                    "domain": ["H", "T"],
+                    "parents": ["coin"],
+                    "cpt": {h: bias[h] for h in hyps},
+                }
+            )
+        obs = [
+            {"type": "value_eq", "var": f"f{i}", "value": rng.choice(["H", "H", "T"])}
+            for i in range(1, flips + 1)
+        ]
         query: Spec = {"type": "value_eq", "var": "coin", "value": rng.choice(hyps[1:])}
         return _spec(vs, obs, query)
     # Diagnostic test with a base rate.
@@ -222,7 +243,15 @@ def streaks(rng: random.Random, level: int) -> PuzzleSpec:
     names = _names(vs)
     cond: list[Spec] = []
     if level >= 1 and rng.random() < 0.5:
-        cond = [{"type": "count_eq", "values": ["H"], "vars": names, "op": rng.choice([">=", "=="]), "k": rng.randint(length, n - 1)}]
+        cond = [
+            {
+                "type": "count_eq",
+                "values": ["H"],
+                "vars": names,
+                "op": rng.choice([">=", "=="]),
+                "k": rng.randint(length, n - 1),
+            }
+        ]
     value = rng.choice(["H", "T"])
     query: Spec = {"type": "run", "vars": names, "length": length, "values": [value]}
     return _spec(vs, cond, query)

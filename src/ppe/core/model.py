@@ -80,9 +80,7 @@ class Model:
     def _add_variable(self, v: VariableSpec) -> None:
         i = len(self.vars)
         numeric = all(is_int_literal(x) for x in v.domain)
-        values: tuple[Value, ...] = (
-            tuple(int(x) for x in v.domain) if numeric else tuple(v.domain)
-        )
+        values: tuple[Value, ...] = tuple(int(x) for x in v.domain) if numeric else tuple(v.domain)
         if v.parents:
             cv = CompiledVar(
                 index=i,

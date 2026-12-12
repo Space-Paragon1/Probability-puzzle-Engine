@@ -57,7 +57,9 @@ class GeneratedPuzzle:
             "question": self.question,
             "text": self.text,
             "answer": self.answer,
-            "answer_float": float(self.result.fraction) if self.result.fraction is not None else None,
+            "answer_float": float(self.result.fraction)
+            if self.result.fraction is not None
+            else None,
             "kind": self.result.kind,
             "difficulty": self.difficulty.to_dict(),
             "key": self.key,

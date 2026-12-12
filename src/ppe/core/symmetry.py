@@ -65,7 +65,7 @@ def collect_refs(spec: PuzzleSpec) -> list[Ref]:
     return refs
 
 
-def _event_refs(e: EventNode, out: list[Ref]) -> None:  # noqa: PLR0911
+def _event_refs(e: EventNode, out: list[Ref]) -> None:
     if isinstance(
         e, (CountConstraint, SumConstraint, MaxCompare, MinCompare, AllDistinct, Multiplicities)
     ):

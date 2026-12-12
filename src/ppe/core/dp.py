@@ -22,6 +22,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Any
 
 from ppe.core.evaluate import OPS, compare
 from ppe.core.model import Model, Value
@@ -96,7 +97,7 @@ class _StatCompiler:
     def _var(self, name: str) -> int:
         return self._stat(Stat("var", (self.model.index[name],)))
 
-    def event(self, e: EventNode) -> SPred:  # noqa: PLR0911
+    def event(self, e: EventNode) -> SPred:
         if isinstance(e, CountConstraint):
             k = self._stat(Stat("count", self._idx(e.vars), self._targets(e.vars, e.values)))
             op, c = OPS[e.op], e.k
@@ -134,7 +135,7 @@ class _StatCompiler:
             return lambda s: not p(s)
         raise NotDPable(f"{e.type} is not supported by the DP solver")
 
-    def expr(self, x: ExprNode) -> SFn:  # noqa: PLR0911
+    def expr(self, x: ExprNode) -> SFn:
         if isinstance(x, ConstExpr):
             c = x.value
             return lambda s: c
@@ -155,7 +156,7 @@ class _StatCompiler:
                 k = self._stat(Stat(kind, self._idx(names)))
                 return lambda s: s[k]  # type: ignore[return-value]
             fs = [self.expr(a) for a in x.args]
-            return lambda s: agg(f(s) for f in fs)  # type: ignore[type-var]
+            return lambda s: agg(f(s) for f in fs)
         if isinstance(x, AddExpr):
             fs = [self.expr(a) for a in x.args]
             return lambda s: sum(f(s) for f in fs)  # type: ignore[misc]
@@ -164,7 +165,7 @@ class _StatCompiler:
             return lambda s: lf(s) - rf(s)  # type: ignore[operator]
         if isinstance(x, MulExpr):
             fs = [self.expr(a) for a in x.args]
-            return lambda s: math.prod(f(s) for f in fs)  # type: ignore[misc]
+            return lambda s: math.prod(f(s) for f in fs)
         if isinstance(x, AbsExpr):
             f = self.expr(x.arg)
             return lambda s: abs(f(s))  # type: ignore[arg-type]
@@ -187,8 +188,9 @@ class DPPlan:
         for s in self.stats:
             vs = [self.model.vars[i] for i in s.indices]
             if s.kind == "sum":
-                lo = sum(min(v.values) for v in vs)  # type: ignore[type-var,misc]
-                hi = sum(max(v.values) for v in vs)  # type: ignore[type-var,misc]
+                nums: list[list[int]] = [[int(x) for x in v.values] for v in vs]
+                lo = sum(min(xs) for xs in nums)
+                hi = sum(max(xs) for xs in nums)
                 size *= hi - lo + 1
             elif s.kind == "count":
                 size *= len(vs) + 1
@@ -202,6 +204,19 @@ class DPPlan:
         touched = {i for s in self.stats for i in s.indices}
         work = sum(len(self.model.vars[i].values) for i in touched)
         return self.estimated_states() * max(1, work)
+
+
+def _fold(st: Stat, cur: Any, x: Any) -> Any:
+    """Update one statistic with the value ``x`` of a newly added variable."""
+    if st.kind == "sum":
+        return cur + x
+    if st.kind == "count":
+        return cur + (x in st.targets)
+    if st.kind == "max":
+        return x if cur is None or x > cur else cur
+    if st.kind == "min":
+        return x if cur is None or x < cur else cur
+    return x
 
 
 def plan_dp(model: Model, spec: PuzzleSpec) -> DPPlan:
@@ -252,21 +267,10 @@ def dp_table(plan: DPPlan) -> TargetTable:
         new: dict[Stats, list[int]] = defaultdict(lambda: [0, 0])
         for state, (mass, cnt) in table.items():
             for x, w in options:
-                s = list(state)
+                nxt: list[Any] = list(state)
                 for k in ks:
-                    st = stats[k]
-                    cur = s[k]
-                    if st.kind == "sum":
-                        s[k] = cur + x  # type: ignore[operator]
-                    elif st.kind == "count":
-                        s[k] = cur + (x in st.targets)  # type: ignore[operator]
-                    elif st.kind == "max":
-                        s[k] = x if cur is None or x > cur else cur  # type: ignore[operator]
-                    elif st.kind == "min":
-                        s[k] = x if cur is None or x < cur else cur  # type: ignore[operator]
-                    else:
-                        s[k] = x
-                acc = new[tuple(s)]
+                    nxt[k] = _fold(stats[k], nxt[k], x)
+                acc = new[tuple(nxt)]
                 acc[0] += mass * w
                 acc[1] += cnt
         table = new
