@@ -52,14 +52,18 @@ def browser() -> Iterator[Any]:
     executable = os.environ.get("PPE_CHROMIUM")
     with playwright_sync.sync_playwright() as pw:
         try:
-            b = pw.chromium.launch(executable_path=executable) if executable else pw.chromium.launch()
+            b = (
+                pw.chromium.launch(executable_path=executable)
+                if executable
+                else pw.chromium.launch()
+            )
         except Exception as exc:  # pragma: no cover - depends on the host
             pytest.skip(f"Chromium is not available: {exc}")
         yield b
         b.close()
 
 
-@pytest.fixture()
+@pytest.fixture
 def page(browser: Any) -> Iterator[Any]:
     context = browser.new_context()
     pg = context.new_page()

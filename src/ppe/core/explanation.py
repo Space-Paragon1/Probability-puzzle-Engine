@@ -1,10 +1,11 @@
 from __future__ import annotations
-import math
-from typing import Union
 
 from ppe.core.exact import ExactSolveResult
 from ppe.dsl.schema import (
-    PuzzleSpec, CountConstraint, ValueConstraint, SumConstraint,
+    CountConstraint,
+    PuzzleSpec,
+    SumConstraint,
+    ValueConstraint,
 )
 
 
@@ -27,7 +28,7 @@ def _as_fraction(hit: int, given: int) -> str:
     return f"{n}/{d}"
 
 
-def _describe_constraint(c: Union[CountConstraint, ValueConstraint, SumConstraint]) -> str:
+def _describe_constraint(c: CountConstraint | ValueConstraint | SumConstraint) -> str:
     if isinstance(c, CountConstraint):
         vals = ", ".join(c.values)
         vars_ = ", ".join(c.vars)

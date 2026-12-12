@@ -1,11 +1,10 @@
-import pytest
-from ppe.dsl.schema import PuzzleSpec, SumConstraint, CountConstraint, ValueConstraint
 from ppe.core.exact import solve_exact
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, ValueConstraint
 from ppe.generate.coin_puzzles import generate_coin_puzzle
 from ppe.generate.dice_puzzles import generate_dice_puzzle
 
-
 # ── Coin generator ────────────────────────────────────────────────────────────
+
 
 class TestCoinGenerator:
     def test_returns_puzzle_spec(self):
@@ -33,7 +32,9 @@ class TestCoinGenerator:
         assert p1.model_dump() == p2.model_dump()
 
     def test_different_seeds_may_differ(self):
-        results = {generate_coin_puzzle(n_coins=5, rng_seed=i).model_dump().__repr__() for i in range(10)}
+        results = {
+            generate_coin_puzzle(n_coins=5, rng_seed=i).model_dump().__repr__() for i in range(10)
+        }
         assert len(results) > 1  # not all the same
 
     def test_generated_puzzle_is_solvable(self):
@@ -44,6 +45,7 @@ class TestCoinGenerator:
 
 
 # ── Dice generator ────────────────────────────────────────────────────────────
+
 
 class TestDiceGenerator:
     def test_returns_puzzle_spec(self):

@@ -1,6 +1,5 @@
-import pytest
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint
 from ppe.core.exact import solve_exact
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, VariableSpec
 
 
 def _two_coin_puzzle(constraint_op, constraint_k, query_k):
@@ -9,7 +8,9 @@ def _two_coin_puzzle(constraint_op, constraint_k, query_k):
             VariableSpec(name="c1", domain=["H", "T"]),
             VariableSpec(name="c2", domain=["H", "T"]),
         ],
-        constraints=[CountConstraint(values=["H"], vars=["c1", "c2"], op=constraint_op, k=constraint_k)],
+        constraints=[
+            CountConstraint(values=["H"], vars=["c1", "c2"], op=constraint_op, k=constraint_k)
+        ],
         query=CountConstraint(values=["H"], vars=["c1", "c2"], op="==", k=query_k),
     )
 

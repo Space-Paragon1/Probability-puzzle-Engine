@@ -1,18 +1,15 @@
 from __future__ import annotations
+
 import random
-from typing import List, Tuple
 
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint
-
-
-def _coin_vars(n: int) -> List[VariableSpec]:
-    return [VariableSpec(name=f"c{i+1}", domain=["H", "T"]) for i in range(n)]
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, VariableSpec
 
 
-def generate_coin_puzzle(
-    n_coins: int = 3,
-    rng_seed: int | None = None
-) -> PuzzleSpec:
+def _coin_vars(n: int) -> list[VariableSpec]:
+    return [VariableSpec(name=f"c{i + 1}", domain=["H", "T"]) for i in range(n)]
+
+
+def generate_coin_puzzle(n_coins: int = 3, rng_seed: int | None = None) -> PuzzleSpec:
     """
     Generates a random coin puzzle:
       - constraint: number of heads satisfies some inequality

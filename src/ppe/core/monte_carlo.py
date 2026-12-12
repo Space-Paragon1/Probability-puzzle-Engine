@@ -1,16 +1,16 @@
 from __future__ import annotations
+
 import math
 import random
 from dataclasses import dataclass
-from typing import Dict, Optional, Tuple
 
 from ppe.core.exact import _eval_constraint
 from ppe.dsl.schema import PuzzleSpec
 
 
-def _sample_state(puzzle: PuzzleSpec, rng: random.Random) -> Dict[str, str]:
+def _sample_state(puzzle: PuzzleSpec, rng: random.Random) -> dict[str, str]:
     """Sample one state according to each variable's weight distribution."""
-    assign: Dict[str, str] = {}
+    assign: dict[str, str] = {}
     for var in puzzle.variables:
         if var.weights is not None:
             (val,) = rng.choices(var.domain, weights=var.weights, k=1)
@@ -20,7 +20,7 @@ def _sample_state(puzzle: PuzzleSpec, rng: random.Random) -> Dict[str, str]:
     return assign
 
 
-def _wilson_ci(hits: int, trials: int, confidence: float) -> Tuple[float, float]:
+def _wilson_ci(hits: int, trials: int, confidence: float) -> tuple[float, float]:
     """Wilson score confidence interval for a proportion."""
     if trials == 0:
         return (0.0, 1.0)
@@ -42,22 +42,22 @@ def _z_score(confidence: float) -> float:
     t = math.sqrt(-2 * math.log(1 - p))
     c = (2.515517, 0.802853, 0.010328)
     d = (1.432788, 0.189269, 0.001308)
-    return t - (c[0] + c[1] * t + c[2] * t * t) / (1 + d[0] * t + d[1] * t * t + d[2] * t ** 3)
+    return t - (c[0] + c[1] * t + c[2] * t * t) / (1 + d[0] * t + d[1] * t * t + d[2] * t**3)
 
 
 @dataclass(frozen=True)
 class MonteCarloResult:
     probability: float
-    confidence_interval: Tuple[float, float]
+    confidence_interval: tuple[float, float]
     confidence_level: float
-    counts: Dict[str, int]  # trials, given_hits, query_hits
+    counts: dict[str, int]  # trials, given_hits, query_hits
 
 
 def solve_monte_carlo(
     puzzle: PuzzleSpec,
     n_samples: int = 10_000,
     confidence: float = 0.95,
-    seed: Optional[int] = None,
+    seed: int | None = None,
 ) -> MonteCarloResult:
     """
     Estimates P(query | constraints) by rejection sampling.

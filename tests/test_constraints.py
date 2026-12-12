@@ -1,9 +1,8 @@
-import pytest
-from ppe.dsl.schema import CountConstraint, ValueConstraint, SumConstraint
-from ppe.core.constraint import eval_count_constraint, eval_value_constraint, eval_sum_constraint
-
+from ppe.core.constraint import eval_count_constraint, eval_sum_constraint, eval_value_constraint
+from ppe.dsl.schema import CountConstraint, SumConstraint, ValueConstraint
 
 # ── CountConstraint ───────────────────────────────────────────────────────────
+
 
 class TestCountConstraint:
     def test_count_eq(self):
@@ -42,6 +41,7 @@ class TestCountConstraint:
 
 # ── ValueConstraint ───────────────────────────────────────────────────────────
 
+
 class TestValueConstraint:
     def test_match(self):
         c = ValueConstraint(var="c1", value="H")
@@ -58,6 +58,7 @@ class TestValueConstraint:
 
 
 # ── SumConstraint ─────────────────────────────────────────────────────────────
+
 
 class TestSumConstraint:
     def test_sum_eq(self):

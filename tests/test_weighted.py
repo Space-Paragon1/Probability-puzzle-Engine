@@ -1,6 +1,8 @@
 import pytest
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint, SumConstraint
+from pydantic import ValidationError
+
 from ppe.core.exact import solve_exact
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, VariableSpec
 
 
 def _biased_coin(p_heads: float) -> VariableSpec:
@@ -79,7 +81,7 @@ def test_mixed_weighted_and_uniform():
     puzzle = PuzzleSpec(
         variables=[
             VariableSpec(name="c1", domain=["H", "T"], weights=[1, 0]),  # always H
-            VariableSpec(name="c2", domain=["H", "T"]),                  # uniform
+            VariableSpec(name="c2", domain=["H", "T"]),  # uniform
         ],
         constraints=[],
         query=CountConstraint(values=["H"], vars=["c1", "c2"], op="==", k=2),
@@ -103,17 +105,17 @@ def test_uniform_puzzle_not_flagged_as_weighted():
 
 def test_weight_validation_wrong_length():
     """Weights with wrong length should raise."""
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         VariableSpec(name="c1", domain=["H", "T"], weights=[0.5])
 
 
 def test_weight_validation_negative():
     """Negative weights should raise."""
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         VariableSpec(name="c1", domain=["H", "T"], weights=[-0.5, 1.5])
 
 
 def test_weight_validation_all_zero():
     """All-zero weights should raise."""
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         VariableSpec(name="c1", domain=["H", "T"], weights=[0, 0])

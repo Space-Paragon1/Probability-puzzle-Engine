@@ -62,3 +62,61 @@ include = ["src/ppe", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 markers = ["e2e: browser tests that need Playwright and Chromium"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "UP",       # pyupgrade
+  "B",        # bugbear
+  "C4",       # comprehensions
+  "SIM",      # simplify
+  "PIE",      # misc lints
+  "PT",       # pytest style
+  "RET",      # return statements
+  "RUF",      # ruff-specific
+  "N",        # naming
+]
+ignore = [
+  "RUF001", "RUF002", "RUF003",  # unicode symbols (∈, ≥, ×) are intentional in text output
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "N802"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+files = ["src/ppe"]
+plugins = ["pydantic.mypy"]
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+[tool.coverage.run]
+branch = true
+source = ["ppe"]
+omit = ["*/ppe/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "@overload",
+  "if __name__ == .__main__.:",
+]
