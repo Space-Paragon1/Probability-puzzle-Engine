@@ -6,7 +6,9 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
-The work toward 1.0.0 described in [ROADMAP.md](ROADMAP.md).
+## [1.0.0] - 2026-12-12
+
+The first stable release: the work described in [ROADMAP.md](ROADMAP.md).
 
 ### Added
 
@@ -70,5 +72,6 @@ The work toward 1.0.0 described in [ROADMAP.md](ROADMAP.md).
   `count_eq`, `value_eq` and `sum_eq` constraints, explanations, coin and dice
   generators, a FastAPI server and a single-page UI.
 
-[Unreleased]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/releases/tag/v0.1.0
+[Unreleased]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/releases/tag/v1.0.0
+[0.1.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/tree/dae61cb

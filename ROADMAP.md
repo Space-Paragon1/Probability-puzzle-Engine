@@ -76,15 +76,15 @@ found the following problems:
 
 | Phase | Release | Status |
 |---|---|---|
-| 0. Repo hygiene and the security fix | 0.1.1 | 🚧 0.5 needs you |
+| 0. Repo hygiene and the security fix | 0.1.1 | ✅ |
 | 1. Tooling and CI | 0.1.1 | ✅ |
 | 2. Correctness | 0.2.0 | ✅ |
 | 3. Expressive DSL | 0.3.0 | ✅ |
 | 4. Solver performance | 0.4.0 | ✅ |
 | 5. Puzzle generation and CLI | 0.5.0 | ✅ |
 | 6. Explanations and practice mode | 0.6.0 | ✅ |
-| 7. Distribution, docs and playground | 1.0.0 | 🚧 7.1 and Pages need you |
-| 8. Community and 1.0.0 | 1.0.0 | 🚧 8.4 waits on 7.1 |
+| 7. Distribution, docs and playground | 1.0.0 | ✅ |
+| 8. Community and 1.0.0 | 1.0.0 | 🚧 tag v1.0.0 |
 
 ---
 
@@ -107,7 +107,7 @@ found the following problems:
 - [x] ✅ **0.4 Tidy the assets.** Delete the empty `Test_run1`. Move the screenshots to
       `docs/images/` with descriptive names (`ui-compare-mode.png`, ...) and use them
       in the README.
-- [ ] 🚧 **0.5 Rename the default branch from `PBB` to `main`** (**needs you**: GitHub →
+- [x] ✅ **0.5 Rename the default branch from `PBB` to `main`** (**needs you**: GitHub →
       Settings → Branches).
 - [x] ✅ **0.6 Packaging metadata.** Switch to Hatchling and read the version from
       `ppe/__init__.py:__version__`. Add authors, readme, PEP 639 license, classifiers
@@ -246,7 +246,7 @@ atoms. This phase brings it up to interview-level puzzles.
 
 ## Phase 7: Distribution, docs and playground (1.0.0)
 
-- [ ] 🚧 **7.1 Choose the PyPI name and configure the trusted publisher** (**needs you**).
+- [x] ✅ **7.1 Choose the PyPI name and configure the trusted publisher** (**needs you**).
       `ppe` is probably taken, and `probability-puzzle-engine` is the suggested
       alternative. Set it up on pypi.org with the `release.yml` workflow and the `pypi`
       environment.
