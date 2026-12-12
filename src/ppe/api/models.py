@@ -97,6 +97,7 @@ class MonteCarloResponse(BaseModel):
     effective_sample_size: float
     acceptance_rate: float
     sampler: Literal["rejection", "likelihood_weighting"]
+    engine: Literal["python", "numpy"] = "python"
     stopped_early: bool
     warnings: list[str]
     elapsed_seconds: float
@@ -115,6 +116,7 @@ class MonteCarloResponse(BaseModel):
             effective_sample_size=r.effective_sample_size,
             acceptance_rate=r.acceptance_rate,
             sampler=r.sampler,
+            engine=r.engine,
             stopped_early=r.stopped_early,
             warnings=list(r.warnings),
             elapsed_seconds=r.elapsed_seconds,
