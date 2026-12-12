@@ -12,7 +12,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ppe import __version__
 from ppe.api.models import (
@@ -30,7 +30,7 @@ from ppe.core.model import Model
 from ppe.core.monte_carlo import solve_monte_carlo
 from ppe.core.planner import choose_plan
 from ppe.core.result import SolverError
-from ppe.dsl.schema import PuzzleSpec
+from ppe.dsl.schema import AndEvent, PuzzleSpec
 from ppe.dsl.text import ParseError, apply_query, to_text
 from ppe.generate import FAMILIES, Difficulty, generate
 from ppe.generate.render import render_question
@@ -71,7 +71,9 @@ app = FastAPI(
 # ── Errors and limits ──────────────────────────────────────────────────────────
 
 
-def _error(status: int, code: str, message: str, details: list[dict[str, Any]] | None = None) -> JSONResponse:
+def _error(
+    status: int, code: str, message: str, details: list[dict[str, Any]] | None = None
+) -> JSONResponse:
     body = {"error": {"code": code, "message": message, "details": details or []}}
     return JSONResponse(status_code=status, content=body)
 
@@ -82,11 +84,11 @@ def _clean_msg(msg: str) -> str:
 
 @app.exception_handler(RequestValidationError)
 async def _validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
-    details = [
+    details: list[dict[str, Any]] = [
         {"loc": [str(x) for x in e.get("loc", ())], "message": _clean_msg(str(e.get("msg", "")))}
         for e in exc.errors()
     ]
-    message = details[0]["message"] if details else "invalid request"
+    message = str(details[0]["message"]) if details else "invalid request"
     return _error(422, "invalid_puzzle", message, details)
 
 
@@ -102,11 +104,12 @@ async def _parse_handler(request: Request, exc: ParseError) -> JSONResponse:
 
 @app.exception_handler(ValidationError)
 async def _pydantic_handler(request: Request, exc: ValidationError) -> JSONResponse:
-    details = [
+    details: list[dict[str, Any]] = [
         {"loc": [str(x) for x in e.get("loc", ())], "message": _clean_msg(str(e.get("msg", "")))}
         for e in exc.errors()
     ]
-    return _error(422, "invalid_puzzle", details[0]["message"] if details else str(exc), details)
+    message = str(details[0]["message"]) if details else str(exc)
+    return _error(422, "invalid_puzzle", message, details)
 
 
 class BodySizeLimit:
@@ -126,26 +129,31 @@ class BodySizeLimit:
             resp = _error(413, "request_too_large", f"request body exceeds {self.max_bytes} bytes")
             await resp(scope, receive, send)
             return
+        # Buffer the body (it is small by construction) so an oversized stream is
+        # rejected before the application starts parsing it.
+        messages: list[Message] = []
         received = 0
-
-        async def limited() -> Any:
-            nonlocal received
+        while True:
             message = await receive()
-            if message["type"] == "http.request":
-                received += len(message.get("body", b""))
-                if received > self.max_bytes:
-                    raise _TooLarge
-            return message
+            messages.append(message)
+            if message["type"] != "http.request":
+                break
+            received += len(message.get("body", b""))
+            if received > self.max_bytes:
+                resp = _error(
+                    413, "request_too_large", f"request body exceeds {self.max_bytes} bytes"
+                )
+                await resp(scope, receive, send)
+                return
+            if not message.get("more_body", False):
+                break
 
-        try:
-            await self.app(scope, limited, send)
-        except _TooLarge:
-            resp = _error(413, "request_too_large", f"request body exceeds {self.max_bytes} bytes")
-            await resp(scope, receive, send)
+        async def replay() -> Message:
+            if messages:
+                return messages.pop(0)
+            return await receive()
 
-
-class _TooLarge(Exception):
-    pass
+        await self.app(scope, replay, send)
 
 
 app.add_middleware(BodySizeLimit, max_bytes=MAX_BODY_BYTES)
@@ -215,9 +223,7 @@ async def solve_auto(
             plan_method = "monte_carlo"
         else:
             exact_method: ExactMethodParam = "auto" if method == "exact" else method
-            plan = choose_plan(
-                model, puzzle, exact_method, allow_monte_carlo=method == "auto"
-            )
+            plan = choose_plan(model, puzzle, exact_method, allow_monte_carlo=method == "auto")
             plan_method = plan.method
             if plan.method != "monte_carlo":
                 r = run_plan(model, puzzle, plan, trace=trace, max_trace=max_trace)
@@ -325,7 +331,7 @@ def parse_endpoint(req: ParseRequest) -> PuzzleSpec:
     if not req.variables and not req.draws:
         raise SolverError("invalid_puzzle", "give at least one variable or draw")
     base = PuzzleSpec.model_construct(
-        variables=req.variables, draws=req.draws, constraints=[], query=None
+        variables=req.variables, draws=req.draws, constraints=[], query=AndEvent(args=[])
     )
     return apply_query(base, req.text)
 
@@ -351,9 +357,7 @@ def text_endpoint(puzzle: PuzzleSpec) -> TextResponse:
     responses=ERRORS,
 )
 def generate_endpoint(
-    family: Literal[
-        "coins", "dice", "cards", "urns", "bayes", "streaks", "expected_value", "any"
-    ],
+    family: Literal["coins", "dice", "cards", "urns", "bayes", "streaks", "expected_value", "any"],
     difficulty: Difficulty | None = None,
     seed: int | None = None,
 ) -> dict[str, Any]:

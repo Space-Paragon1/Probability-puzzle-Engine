@@ -45,7 +45,9 @@ MEDIUM_MAX = 3.55
 
 def _without_constraint(spec: PuzzleSpec, i: int | None) -> PuzzleSpec:
     data = spec.model_dump(mode="json", exclude_none=True)
-    data["constraints"] = [] if i is None else data["constraints"][:i] + data["constraints"][i + 1 :]
+    data["constraints"] = (
+        [] if i is None else data["constraints"][:i] + data["constraints"][i + 1 :]
+    )
     return PuzzleSpec.model_validate(data)
 
 
@@ -138,7 +140,9 @@ def difficulty(
         + 0.6 * features["value_query"]
     )
     score = round(min(10.0, score), 2)
-    return Difficulty(score=score, tier=tier_for(score), trap=round(trap, 4), naive=naive_s, features=features)
+    return Difficulty(
+        score=score, tier=tier_for(score), trap=round(trap, 4), naive=naive_s, features=features
+    )
 
 
 # ── Canonical form ──────────────────────────────────────────────────────────
@@ -146,12 +150,16 @@ def difficulty(
 
 def _rename(obj: Any, mapping: dict[str, str]) -> Any:
     if isinstance(obj, dict):
-        out = {}
+        out: dict[str, Any] = {}
         for k, v in obj.items():
             if k in ("var", "left", "right", "name") and isinstance(v, str) and v in mapping:
                 out[k] = mapping[v]
             elif k in ("vars", "parents") and isinstance(v, list):
-                out[k] = sorted(mapping.get(x, x) for x in v) if k == "vars" and _symmetric_ctx(obj) else [mapping.get(x, x) for x in v]
+                out[k] = (
+                    sorted(str(mapping.get(x, x)) for x in v)
+                    if k == "vars" and _symmetric_ctx(obj)
+                    else [mapping.get(x, x) for x in v]
+                )
             else:
                 out[k] = _rename(v, mapping)
         return out
@@ -161,7 +169,16 @@ def _rename(obj: Any, mapping: dict[str, str]) -> Any:
 
 
 def _symmetric_ctx(node: dict[str, Any]) -> bool:
-    return node.get("type") in ("count_eq", "sum_eq", "max_cmp", "min_cmp", "all_distinct", "multiplicities", "sum", "count")
+    return node.get("type") in (
+        "count_eq",
+        "sum_eq",
+        "max_cmp",
+        "min_cmp",
+        "all_distinct",
+        "multiplicities",
+        "sum",
+        "count",
+    )
 
 
 def canonical_form(spec: PuzzleSpec) -> dict[str, Any]:

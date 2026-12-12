@@ -14,9 +14,9 @@ from ppe.core.exact import run_plan, solve_exact
 from ppe.core.explanation import Explanation, build_explanation
 from ppe.core.model import Model
 from ppe.core.monte_carlo import MonteCarloResult, solve_monte_carlo
-from ppe.core.planner import choose_plan
+from ppe.core.planner import ExactMethod, choose_plan
 from ppe.core.result import ExactSolveResult, SolverError
-from ppe.dsl.schema import PuzzleSpec
+from ppe.dsl.schema import AndEvent, DrawSpec, PuzzleSpec, VariableSpec
 
 Method = Literal["auto", "exact", "enumeration", "symmetry", "dp", "monte_carlo"]
 
@@ -48,7 +48,7 @@ def solve(
     if method == "monte_carlo":
         return solve_monte_carlo(puzzle, n_samples=n_samples, confidence=confidence, seed=seed)
     model = Model.from_spec(puzzle)
-    exact = "auto" if method in ("auto", "exact") else method
+    exact: ExactMethod = method if method in ("enumeration", "symmetry", "dp") else "auto"
     plan = choose_plan(
         model, puzzle, exact, max_states=max_states, allow_monte_carlo=method == "auto"
     )
@@ -103,8 +103,9 @@ def parse(
     dom = [str(i) for i in range(1, sides + 1)]
     vs += [{"name": f"d{i}", "domain": dom} for i in range(1, dice + 1)]
     base = PuzzleSpec.model_construct(
-        variables=[__import__("ppe.dsl.schema", fromlist=["VariableSpec"]).VariableSpec.model_validate(v) for v in vs],
-        draws=[__import__("ppe.dsl.schema", fromlist=["DrawSpec"]).DrawSpec.model_validate(d) for d in draws or []],
+        variables=[VariableSpec.model_validate(v) for v in vs],
+        draws=[DrawSpec.model_validate(d) for d in draws or []],
         constraints=[],
+        query=AndEvent(args=[]),
     )
     return apply_query(base, text)

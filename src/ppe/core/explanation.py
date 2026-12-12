@@ -100,7 +100,9 @@ def _describe_var(v: VariableSpec) -> str:
             f"if {','.join(v.parents)} = {k}: "
             + ", ".join(
                 f"{d}:{format_fraction(p)}"
-                for d, p in zip(v.domain, v.conditional_probabilities()[tuple(k.split(','))], strict=True)
+                for d, p in zip(
+                    v.domain, v.conditional_probabilities()[tuple(k.split(","))], strict=True
+                )
             )
             for k in v.cpt
         )
@@ -111,7 +113,7 @@ def _describe_var(v: VariableSpec) -> str:
     return f"{v.name} ∈ {{{dom}}}"
 
 
-def build_explanation(  # noqa: PLR0912, PLR0915
+def build_explanation(
     puzzle: PuzzleSpec,
     result: ExactSolveResult,
     naive: ExactSolveResult | None = None,
@@ -204,7 +206,8 @@ def build_explanation(  # noqa: PLR0912, PLR0915
         return Explanation(steps, None, None)
 
     if kind == "probability":
-        assert result.fraction is not None and result.mass_hit is not None
+        assert result.fraction is not None
+        assert result.mass_hit is not None
         g, h = result.mass_given, result.mass_hit
         ans = result.fraction
         if puzzle.constraints:
@@ -251,11 +254,7 @@ def build_explanation(  # noqa: PLR0912, PLR0915
         assert result.value is not None
         sym = "E" if kind == "expectation" else "Var"
         expr = printer.expr(puzzle.query.expr)  # type: ignore[union-attr]
-        how = (
-            "E[X] = Σ x · P(X = x | G)"
-            if kind == "expectation"
-            else "Var[X] = E[X²] − E[X]²"
-        )
+        how = "E[X] = Σ x · P(X = x | G)" if kind == "expectation" else "Var[X] = E[X²] − E[X]²"
         steps.append(
             Step(
                 "result",

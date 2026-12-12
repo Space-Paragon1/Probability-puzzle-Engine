@@ -7,10 +7,12 @@ of every variable in :class:`~ppe.core.model.Model` order.
 
 from __future__ import annotations
 
+import itertools
 import operator
 from collections import Counter
 from collections.abc import Callable, Sequence
 from fractions import Fraction
+from typing import Any
 
 from ppe.core.model import Assignment, Model, Value
 from ppe.dsl.schema import (
@@ -25,8 +27,8 @@ from ppe.dsl.schema import (
     CountExpr,
     EventNode,
     ExprNode,
-    IndicatorExpr,
     Increasing,
+    IndicatorExpr,
     InSet,
     MaxCompare,
     MaxExpr,
@@ -82,7 +84,7 @@ class Compiler:
 
     # events -------------------------------------------------------------------
 
-    def event(self, e: EventNode) -> Pred:  # noqa: PLR0911, PLR0912
+    def event(self, e: EventNode) -> Pred:
         if isinstance(e, CountConstraint):
             idx = self._idx(e.vars)
             targets = {
@@ -99,8 +101,8 @@ class Compiler:
             return lambda a: a[i] == target
         if isinstance(e, InSet):
             i = self.model.index[e.var]
-            targets = frozenset(self._val(e.var, raw) for raw in e.values)
-            return lambda a: a[i] in targets
+            allowed = frozenset(self._val(e.var, raw) for raw in e.values)
+            return lambda a: a[i] in allowed
         if isinstance(e, SumConstraint):
             idx = self._idx(e.vars)
             op, k = OPS[e.op], e.k
@@ -108,11 +110,11 @@ class Compiler:
         if isinstance(e, MaxCompare):
             idx = self._idx(e.vars)
             op, k = OPS[e.op], e.k
-            return lambda a: op(max(a[i] for i in idx), k)  # type: ignore[type-var]
+            return lambda a: op(max(a[i] for i in idx), k)
         if isinstance(e, MinCompare):
             idx = self._idx(e.vars)
             op, k = OPS[e.op], e.k
-            return lambda a: op(min(a[i] for i in idx), k)  # type: ignore[type-var]
+            return lambda a: op(min(a[i] for i in idx), k)
         if isinstance(e, VarCompare):
             i, j = self.model.index[e.left], self.model.index[e.right]
             op_name = e.op
@@ -124,15 +126,15 @@ class Compiler:
         if isinstance(e, Increasing):
             idx = self._idx(e.vars)
             cmp = operator.lt if e.strict else operator.le
-            pairs = list(zip(idx, idx[1:], strict=False))
-            return lambda a: all(cmp(a[i], a[j]) for i, j in pairs)  # type: ignore[operator]
+            pairs = list(itertools.pairwise(idx))
+            return lambda a: all(cmp(a[i], a[j]) for i, j in pairs)
         if isinstance(e, Run):
             return self._run(e)
         if isinstance(e, Multiplicities):
             idx = self._idx(e.vars)
             pattern = tuple(sorted(e.pattern, reverse=True))
-            return lambda a: tuple(sorted(Counter(a[i] for i in idx).values(), reverse=True)) == (
-                pattern
+            return lambda a: (
+                tuple(sorted(Counter(a[i] for i in idx).values(), reverse=True)) == (pattern)
             )
         if isinstance(e, Compare):
             left, right = self.expr(e.left), self.expr(e.right)
@@ -178,7 +180,7 @@ class Compiler:
 
     # expressions ----------------------------------------------------------------
 
-    def expr(self, x: ExprNode) -> Fn:  # noqa: PLR0911
+    def expr(self, x: ExprNode) -> Fn:
         if isinstance(x, ConstExpr):
             c = x.value
             return lambda a: c
@@ -199,10 +201,10 @@ class Compiler:
             return lambda a: sum(1 for i in idx if a[i] in targets)
         if isinstance(x, MaxExpr):
             fs = [self.expr(y) for y in x.args]
-            return lambda a: max(f(a) for f in fs)  # type: ignore[type-var]
+            return lambda a: max(f(a) for f in fs)
         if isinstance(x, MinExpr):
             fs = [self.expr(y) for y in x.args]
-            return lambda a: min(f(a) for f in fs)  # type: ignore[type-var]
+            return lambda a: min(f(a) for f in fs)
         if isinstance(x, AddExpr):
             fs = [self.expr(y) for y in x.args]
             return lambda a: sum(f(a) for f in fs)  # type: ignore[misc]
@@ -213,10 +215,10 @@ class Compiler:
             fs = [self.expr(y) for y in x.args]
 
             def mul(a: Assignment) -> Value:
-                out = 1
+                out: Any = 1
                 for f in fs:
-                    out *= f(a)  # type: ignore[assignment,operator]
-                return out
+                    out *= f(a)
+                return out  # type: ignore[no-any-return]
 
             return mul
         if isinstance(x, AbsExpr):
