@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "probability-puzzle-engine"
+dynamic = ["version"]
+description = "Solve, generate and explain discrete probability puzzles with exact answers."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Alex Chidera Umeasalugo" }]
+keywords = ["probability", "puzzles", "combinatorics", "monte-carlo", "quant", "interview"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Education",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Mathematics",
+  "Typing :: Typed",
+]
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.27",
+  "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "pytest-cov>=5.0",
+  "hypothesis>=6.100",
+  "httpx>=0.27",
+  "ruff>=0.6",
+  "mypy>=1.10",
+]
+
+[project.urls]
+Homepage = "https://github.com/Space-Paragon1/Probability-puzzle-Engine"
+Repository = "https://github.com/Space-Paragon1/Probability-puzzle-Engine"
+Issues = "https://github.com/Space-Paragon1/Probability-puzzle-Engine/issues"
+Roadmap = "https://github.com/Space-Paragon1/Probability-puzzle-Engine/blob/main/ROADMAP.md"
+
+[tool.hatch.version]
+path = "src/ppe/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ppe"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ppe", "tests", "README.md", "LICENSE", "CHANGELOG.md"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["e2e: browser tests that need Playwright and Chromium"]

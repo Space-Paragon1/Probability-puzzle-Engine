@@ -60,10 +60,16 @@ Inspired by probability and combinatorics puzzles commonly used in quantitative 
   - `POST /solve/explain` — solve and return human-readable explanation
 
 ### Testing
-- 71 unit tests covering all modules
-- Test suites: exact solver (coins & dice), Monte Carlo, constraints, weighted outcomes, generators, explanations
+- Unit, API, property-based and browser tests; the current count is shown by CI
+- Test suites: exact solver (coins & dice), Monte Carlo, constraints, weighted outcomes, generators, explanations, UI
 
 ---
+
+## Screenshots
+
+| Exact solve with explanation | Exact vs Monte Carlo |
+|---|---|
+| ![Exact solve of two dice](docs/images/ui-exact-dice.png) | ![Compare mode](docs/images/ui-compare-mode.png) |
 
 ## Example Puzzle
 
@@ -106,6 +112,7 @@ Inspired by probability and combinatorics puzzles commonly used in quantitative 
 ```
 probability-puzzle-engine/
 ├── README.md
+├── ROADMAP.md
 ├── LICENSE
 ├── pyproject.toml
 ├── src/
@@ -167,7 +174,7 @@ Then open:
 pytest -v
 ```
 
-All 71 tests should pass, covering exact solving, Monte Carlo estimation, constraint evaluation, weighted outcomes, puzzle generators, and explanations.
+The browser tests in `tests/e2e` need Playwright (`pip install playwright && python -m playwright install chromium`) and are skipped without it.
 
 ---
 
@@ -205,11 +212,7 @@ curl -X POST "http://127.0.0.1:8200/solve/monte_carlo?n_samples=10000" \
 
 ## Roadmap
 
-Planned extensions:
-- Optional OCaml backend for functional correctness guarantees
-- More puzzle types (card draws, urn problems, Bayesian updates)
-- Puzzle difficulty scoring and uniqueness checks
-- Batch puzzle generation and export
+The plan to 1.0.0 is in [ROADMAP.md](ROADMAP.md).
 
 ## License
 
