@@ -1,7 +1,6 @@
-import pytest
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint, SumConstraint, ValueConstraint
 from ppe.core.exact import solve_exact
-from ppe.core.explanation import explain, _as_fraction, _describe_constraint
+from ppe.core.explanation import _as_fraction, _describe_constraint, explain
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, ValueConstraint, VariableSpec
 
 
 class TestAsFraction:
@@ -67,9 +66,9 @@ class TestExplain:
         assert "1/3" in text
         assert "c1" in text
         assert "c2" in text
-        assert "4" in text   # total states
-        assert "3" in text   # given states
-        assert "1" in text   # hit states
+        assert "4" in text  # total states
+        assert "3" in text  # given states
+        assert "1" in text  # hit states
 
     def test_explain_no_constraints(self):
         puzzle = PuzzleSpec(

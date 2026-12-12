@@ -1,6 +1,5 @@
-import pytest
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint, SumConstraint
 from ppe.core.exact import solve_exact
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, VariableSpec
 
 
 def _two_dice():

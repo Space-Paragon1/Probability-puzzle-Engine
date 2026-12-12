@@ -1,6 +1,5 @@
-import pytest
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint, SumConstraint
 from ppe.core.monte_carlo import solve_monte_carlo
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, VariableSpec
 
 
 def _two_coin_puzzle():
@@ -50,7 +49,10 @@ def test_mc_result_fields():
     assert 0.0 <= lo <= hi <= 1.0
     assert res.confidence_level == 0.95
     assert res.counts["trials"] == 1000
-    assert res.counts["given_hits"] + res.counts["trials"] - res.counts["given_hits"] == res.counts["trials"]
+    assert (
+        res.counts["given_hits"] + res.counts["trials"] - res.counts["given_hits"]
+        == res.counts["trials"]
+    )
 
 
 def test_mc_seeded_reproducibility():

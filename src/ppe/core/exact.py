@@ -1,13 +1,13 @@
 from __future__ import annotations
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional
 
+from dataclasses import dataclass
+
+from ppe.core.constraint import eval_count_constraint, eval_sum_constraint, eval_value_constraint
 from ppe.core.state_space import build_state_space
-from ppe.core.constraint import eval_count_constraint, eval_value_constraint, eval_sum_constraint
-from ppe.dsl.schema import PuzzleSpec, CountConstraint, ValueConstraint, SumConstraint
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, ValueConstraint
 
 
-def _eval_constraint(assign: Dict[str, str], c) -> bool:
+def _eval_constraint(assign: dict[str, str], c) -> bool:
     if isinstance(c, CountConstraint):
         return eval_count_constraint(assign, c)
     if isinstance(c, ValueConstraint):
@@ -17,7 +17,7 @@ def _eval_constraint(assign: Dict[str, str], c) -> bool:
     raise ValueError(f"Unsupported constraint: {type(c)}")
 
 
-def _state_weight(assign: Dict[str, str], puzzle: PuzzleSpec) -> float:
+def _state_weight(assign: dict[str, str], puzzle: PuzzleSpec) -> float:
     """Product of per-variable outcome weights (1.0 for uniform variables)."""
     w = 1.0
     for var in puzzle.variables:
@@ -30,10 +30,10 @@ def _state_weight(assign: Dict[str, str], puzzle: PuzzleSpec) -> float:
 @dataclass(frozen=True)
 class ExactSolveResult:
     probability: float
-    counts: Dict[str, int]
+    counts: dict[str, int]
     weighted: bool = False
-    given_states: Optional[List[Dict[str, str]]] = None
-    hit_states: Optional[List[Dict[str, str]]] = None
+    given_states: list[dict[str, str]] | None = None
+    hit_states: list[dict[str, str]] | None = None
 
 
 def solve_exact(puzzle: PuzzleSpec, trace: bool = False, max_trace: int = 50) -> ExactSolveResult:
@@ -57,8 +57,8 @@ def solve_exact(puzzle: PuzzleSpec, trace: bool = False, max_trace: int = 50) ->
     weight_given = 0.0
     weight_hit = 0.0
 
-    given_states: List[Dict[str, str]] = []
-    hit_states: List[Dict[str, str]] = []
+    given_states: list[dict[str, str]] = []
+    hit_states: list[dict[str, str]] = []
 
     for assign in build_state_space(var_domains):
         total += 1

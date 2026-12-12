@@ -1,19 +1,19 @@
 from __future__ import annotations
+
 import random
-from typing import List, Optional
 
-from ppe.dsl.schema import PuzzleSpec, VariableSpec, CountConstraint, SumConstraint
+from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, VariableSpec
 
 
-def _dice_vars(n: int, n_sides: int) -> List[VariableSpec]:
+def _dice_vars(n: int, n_sides: int) -> list[VariableSpec]:
     domain = [str(i) for i in range(1, n_sides + 1)]
-    return [VariableSpec(name=f"d{i+1}", domain=domain) for i in range(n)]
+    return [VariableSpec(name=f"d{i + 1}", domain=domain) for i in range(n)]
 
 
 def generate_dice_puzzle(
     n_dice: int = 2,
     n_sides: int = 6,
-    rng_seed: Optional[int] = None,
+    rng_seed: int | None = None,
 ) -> PuzzleSpec:
     """
     Generates a random dice puzzle.

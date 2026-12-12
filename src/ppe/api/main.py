@@ -1,11 +1,14 @@
 from __future__ import annotations
+
 from pathlib import Path
+
 from fastapi import FastAPI, Query
 from fastapi.responses import HTMLResponse
-from ppe.dsl.schema import PuzzleSpec
+
 from ppe.core.exact import solve_exact
-from ppe.core.monte_carlo import solve_monte_carlo
 from ppe.core.explanation import explain
+from ppe.core.monte_carlo import solve_monte_carlo
+from ppe.dsl.schema import PuzzleSpec
 from ppe.generate.coin_puzzles import generate_coin_puzzle
 from ppe.generate.dice_puzzles import generate_dice_puzzle
 
@@ -33,6 +36,7 @@ def health():
 
 # ── Generators ────────────────────────────────────────────────────────────────
 
+
 @app.get("/generate/coin", summary="Generate a random coin-flip puzzle")
 def gen_coin(n_coins: int = Query(3, ge=1, le=20), seed: int | None = None):
     puzzle = generate_coin_puzzle(n_coins=n_coins, rng_seed=seed)
@@ -50,6 +54,7 @@ def gen_dice(
 
 
 # ── Solvers ───────────────────────────────────────────────────────────────────
+
 
 @app.post("/solve/exact", summary="Solve a puzzle by exact enumeration")
 def solve_exact_endpoint(
