@@ -137,7 +137,7 @@ async def _run(fn: Any, *args: Any, **kwargs: Any) -> Any:
         return await asyncio.wait_for(
             run_in_threadpool(fn, *args, **kwargs), timeout=REQUEST_TIMEOUT
         )
-    except TimeoutError as exc:
+    except (TimeoutError, asyncio.TimeoutError) as exc:  # distinct classes on 3.10
         raise SolverError(
             "timeout",
             f"the solve took longer than {REQUEST_TIMEOUT:g} s; try Monte Carlo or a "
