@@ -144,3 +144,11 @@ def format_fraction(f: Fraction | None) -> str | None:
     if f is None:
         return None
     return str(f.numerator) if f.denominator == 1 else f"{f.numerator}/{f.denominator}"
+
+
+def format_count(n: int) -> str:
+    """``"1,296"`` for ordinary counts, ``"6.53 × 10^77"`` past a quadrillion."""
+    if n < 10**15:
+        return f"{n:,}"
+    digits = len(str(n)) - 1
+    return f"{n / 10**digits:.2f} × 10^{digits}" if digits < 300 else f"10^{digits}"

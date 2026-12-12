@@ -18,7 +18,7 @@ from typing import Literal
 
 from ppe.core.dp import DPPlan, NotDPable, plan_dp
 from ppe.core.model import Model
-from ppe.core.result import Method, SolverError, StateSpaceTooLarge
+from ppe.core.result import Method, SolverError, StateSpaceTooLarge, format_count
 from ppe.core.symmetry import Unit, exchangeable_units, reduced_size
 from ppe.dsl.schema import PuzzleSpec
 
@@ -57,13 +57,17 @@ def choose_plan(
         if full > limit:
             raise StateSpaceTooLarge(full, limit)
         return Plan(
-            "enumeration", f"enumeration was requested ({full:,} states)", full * n, full, full
+            "enumeration",
+            f"enumeration was requested ({format_count(full)} states)",
+            full * n,
+            full,
+            full,
         )
 
     if method == "auto" and full <= min(SMALL_STATE_SPACE, limit):
         return Plan(
             "enumeration",
-            f"the state space is small ({full:,} states), so every state is enumerated",
+            f"the state space is small ({format_count(full)} states), so every state is enumerated",
             full * n,
             full,
             full,
@@ -79,8 +83,9 @@ def choose_plan(
                 Plan(
                     "dp",
                     f"the events depend on {len(dp.stats)} statistic(s) with at most "
-                    f"{dp.estimated_states():,} joint values, so the variables are folded "
-                    f"one at a time (≈{cost:,} steps instead of {full:,} states)",
+                    f"{format_count(dp.estimated_states())} joint values, so the variables are "
+                    f"folded one at a time (≈{format_count(cost)} steps instead of "
+                    f"{format_count(full)} states)",
                     cost,
                     full,
                     cost,
@@ -100,7 +105,7 @@ def choose_plan(
                 Plan(
                     "symmetry",
                     f"{groups} group(s) of exchangeable variables are enumerated by counts "
-                    f"({reduced:,} reduced states instead of {full:,})",
+                    f"({format_count(reduced)} reduced states instead of {format_count(full)})",
                     reduced * n,
                     full,
                     reduced,
@@ -109,7 +114,9 @@ def choose_plan(
             )
     if method == "auto":
         candidates.append(
-            Plan("enumeration", f"enumerating all {full:,} states", full * n, full, full)
+            Plan(
+                "enumeration", f"enumerating all {format_count(full)} states", full * n, full, full
+            )
         )
 
     order = {"dp": 0, "symmetry": 1, "enumeration": 2}
@@ -122,7 +129,8 @@ def choose_plan(
     if allow_monte_carlo and spec.query_kind in ("probability", "expectation"):
         return Plan(
             "monte_carlo",
-            f"every exact method needs more than {limit:,} steps (best: {best:,}), "
+            f"every exact method needs more than {format_count(limit)} steps "
+            f"(best: {format_count(best)}), "
             "so the answer is estimated by sampling",
             0,
             full,
