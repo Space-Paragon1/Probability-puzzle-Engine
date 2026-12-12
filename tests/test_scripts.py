@@ -18,9 +18,10 @@ import release_notes  # noqa: E402
 def test_release_notes_sections():
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     assert "First version" in release_notes.section("0.1.0", text)
-    unreleased = release_notes.section("Unreleased", text)
-    assert "### Added" in unreleased
-    assert "[0.1.0]:" not in unreleased
+    current = release_notes.section("1.0.0", text)
+    assert "### Added" in current
+    assert "[0.1.0]:" not in current
+    release_notes.section("Unreleased", text)
     with pytest.raises(SystemExit):
         release_notes.section("9.9.9", text)
 
