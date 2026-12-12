@@ -230,9 +230,9 @@ def test_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     from ppe.api import main
 
     monkeypatch.setattr(main, "REQUEST_TIMEOUT", 0.05)
-    monkeypatch.setattr(main, "solve_exact", lambda *a, **k: time.sleep(0.5))
+    monkeypatch.setattr(main.service, "exact", lambda *a, **k: time.sleep(0.5))
     r = post("/v1/solve/exact", TWO)
-    assert r.status_code == 422
+    assert r.status_code == 504
     assert r.json()["error"]["code"] == "timeout"
 
 
