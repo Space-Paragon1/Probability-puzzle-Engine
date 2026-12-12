@@ -624,7 +624,74 @@ function toFraction(hit, given) {
   const n = hit / g, d = given / g;
   return d === 1 ? `${n}` : `${n}/${d}`;
 }
-function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escapeHtml(s) {
+  return String(s === null || s === undefined ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+const OPS = ['==', '!=', '>=', '<=', '>', '<'];
+const PRIMITIVE_TYPES = ['count_eq', 'value_eq', 'sum_eq'];
+
+// Validate an untrusted puzzle object (share link, JSON editor, localStorage) before it
+// reaches the builder. Throws an Error naming the bad field. Unknown constraint types are
+// passed through so the server can validate them, but every value the builder renders is
+// coerced to a plain string or number.
+function validatePuzzleSpec(spec) {
+  const isObj = (o) => o !== null && typeof o === 'object' && !Array.isArray(o);
+  const isStr = (x) => typeof x === 'string';
+  const strList = (xs, field) => {
+    if (!Array.isArray(xs) || !xs.every(isStr)) throw new Error(`${field} must be a list of strings`);
+    return xs.slice();
+  };
+  if (!isObj(spec)) throw new Error('Puzzle must be a JSON object');
+  if (!Array.isArray(spec.variables) || spec.variables.length === 0) throw new Error('"variables" must be a non-empty array');
+  const variables = spec.variables.map((v, i) => {
+    if (!isObj(v) || !isStr(v.name)) throw new Error(`variables[${i}].name must be a string`);
+    const out = { name: v.name, domain: strList(v.domain, `variables[${i}].domain`) };
+    if (v.weights !== undefined && v.weights !== null) {
+      if (!Array.isArray(v.weights) || !v.weights.every(w => typeof w === 'number' || isStr(w)))
+        throw new Error(`variables[${i}].weights must be a list of numbers`);
+      out.weights = v.weights.map(w => (typeof w === 'number' ? w : String(w)));
+    }
+    return out;
+  });
+  const checkEvent = (c, field) => {
+    if (!isObj(c) || !isStr(c.type)) throw new Error(`${field}.type must be a string`);
+    if (c.type === 'count_eq' || c.type === 'sum_eq') {
+      if (!OPS.includes(c.op)) throw new Error(`${field}.op is not a valid operator`);
+      if (typeof c.k !== 'number' || !Number.isInteger(c.k)) throw new Error(`${field}.k must be an integer`);
+      const out = { type: c.type, vars: strList(c.vars, `${field}.vars`), op: c.op, k: c.k };
+      if (c.type === 'count_eq') out.values = strList(c.values, `${field}.values`);
+      return out;
+    }
+    if (c.type === 'value_eq') {
+      if (!isStr(c.var) || !isStr(c.value)) throw new Error(`${field}.var and .value must be strings`);
+      return { type: 'value_eq', var: c.var, value: c.value };
+    }
+    // Richer DSL nodes: keep as-is (rendered only as escaped JSON).
+    return JSON.parse(JSON.stringify(c));
+  };
+  const constraints = spec.constraints === undefined ? [] : spec.constraints;
+  if (!Array.isArray(constraints)) throw new Error('"constraints" must be an array');
+  const out = { variables, constraints: constraints.map((c, i) => checkEvent(c, `constraints[${i}]`)), query: checkEvent(spec.query, 'query') };
+  for (const extra of ['draws', 'schema_version']) if (spec[extra] !== undefined) out[extra] = JSON.parse(JSON.stringify(spec[extra]));
+  return out;
+}
+
+// UTF-8-safe base64url for share links.
+function encodeShare(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = '';
+  bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function decodeShare(str) {
+  let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  while (b64.length % 4) b64 += '=';
+  const bin = atob(b64);
+  const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
 let varCounter = 0;
 
 function getVarNames() {
@@ -692,7 +759,7 @@ const Builder = {
       const vals = domainInput.value.split(',').map(s => s.trim()).filter(Boolean);
       const currentWeights = Array.from(weightsRow.querySelectorAll('input')).map(i => parseFloat(i.value) || 1);
       weightsRow.innerHTML = vals.map((v, i) =>
-        `<div class="field"><label>${escapeHtml(v)}</label><input type="number" class="input input-sm weight-input" value="${currentWeights[i] !== undefined ? currentWeights[i] : 1}" min="0" step="0.1" style="width:55px"></div>`
+        `<div class="field"><label>${escapeHtml(v)}</label><input type="number" class="input input-sm weight-input" value="${escapeHtml(currentWeights[i] !== undefined ? currentWeights[i] : 1)}" min="0" step="0.1" style="width:55px"></div>`
       ).join('');
     };
 
@@ -737,23 +804,23 @@ const Builder = {
     let fields = '';
     if (type === 'count_eq') {
       fields = `
-        <div class="field"><label>Values</label><input type="text" class="input input-sm c-values" value="${data ? data.values.join(',') : 'H'}" placeholder="H"></div>
-        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${data ? data.vars.join(',') : getVarNames().join(',')}" placeholder="c1,c2"></div>
+        <div class="field"><label>Values</label><input type="text" class="input input-sm c-values" value="${escapeHtml(data ? data.values.join(',') : 'H')}" placeholder="H"></div>
+        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${escapeHtml(data ? data.vars.join(',') : getVarNames().join(','))}" placeholder="c1,c2"></div>
         <div class="field" style="flex:0 0 65px"><label>Op</label>
-          <select class="select input-sm c-op">${['==','>=','<=','>','<'].map(o => `<option ${data && data.op === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          <select class="select input-sm c-op">${OPS.map(o => `<option value="${escapeHtml(o)}" ${data && data.op === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
         </div>
-        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${data ? data.k : 1}" min="0"></div>`;
+        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${escapeHtml(data ? data.k : 1)}" min="0"></div>`;
     } else if (type === 'value_eq') {
       fields = `
-        <div class="field"><label>Var</label><input type="text" class="input input-sm c-var" value="${data ? data.var : (getVarNames()[0]||'')}" placeholder="c1"></div>
-        <div class="field"><label>Value</label><input type="text" class="input input-sm c-value" value="${data ? data.value : 'H'}" placeholder="H"></div>`;
+        <div class="field"><label>Var</label><input type="text" class="input input-sm c-var" value="${escapeHtml(data ? data.var : (getVarNames()[0]||''))}" placeholder="c1"></div>
+        <div class="field"><label>Value</label><input type="text" class="input input-sm c-value" value="${escapeHtml(data ? data.value : 'H')}" placeholder="H"></div>`;
     } else if (type === 'sum_eq') {
       fields = `
-        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${data ? data.vars.join(',') : getVarNames().join(',')}" placeholder="d1,d2"></div>
+        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${escapeHtml(data ? data.vars.join(',') : getVarNames().join(','))}" placeholder="d1,d2"></div>
         <div class="field" style="flex:0 0 65px"><label>Op</label>
-          <select class="select input-sm c-op">${['==','>=','<=','>','<'].map(o => `<option ${data && data.op === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          <select class="select input-sm c-op">${OPS.map(o => `<option value="${escapeHtml(o)}" ${data && data.op === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
         </div>
-        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${data ? data.k : 7}" min="0"></div>`;
+        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${escapeHtml(data ? data.k : 7)}" min="0"></div>`;
     }
     return `
       <button class="btn btn-danger remove-btn" title="Remove">&times;</button>
@@ -788,23 +855,23 @@ const Builder = {
     let fields = '';
     if (type === 'count_eq') {
       fields = `
-        <div class="field"><label>Values</label><input type="text" class="input input-sm c-values" value="${data ? data.values.join(',') : 'H'}" placeholder="H"></div>
-        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${data ? data.vars.join(',') : getVarNames().join(',')}" placeholder="c1,c2"></div>
+        <div class="field"><label>Values</label><input type="text" class="input input-sm c-values" value="${escapeHtml(data ? data.values.join(',') : 'H')}" placeholder="H"></div>
+        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${escapeHtml(data ? data.vars.join(',') : getVarNames().join(','))}" placeholder="c1,c2"></div>
         <div class="field" style="flex:0 0 65px"><label>Op</label>
-          <select class="select input-sm c-op">${['==','>=','<=','>','<'].map(o => `<option ${data && data.op === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          <select class="select input-sm c-op">${OPS.map(o => `<option value="${escapeHtml(o)}" ${data && data.op === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
         </div>
-        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${data ? data.k : 2}" min="0"></div>`;
+        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${escapeHtml(data ? data.k : 2)}" min="0"></div>`;
     } else if (type === 'value_eq') {
       fields = `
-        <div class="field"><label>Var</label><input type="text" class="input input-sm c-var" value="${data ? data.var : (getVarNames()[0]||'')}" placeholder="c1"></div>
-        <div class="field"><label>Value</label><input type="text" class="input input-sm c-value" value="${data ? data.value : 'H'}" placeholder="H"></div>`;
+        <div class="field"><label>Var</label><input type="text" class="input input-sm c-var" value="${escapeHtml(data ? data.var : (getVarNames()[0]||''))}" placeholder="c1"></div>
+        <div class="field"><label>Value</label><input type="text" class="input input-sm c-value" value="${escapeHtml(data ? data.value : 'H')}" placeholder="H"></div>`;
     } else if (type === 'sum_eq') {
       fields = `
-        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${data ? data.vars.join(',') : getVarNames().join(',')}" placeholder="d1,d2"></div>
+        <div class="field"><label>Vars</label><input type="text" class="input input-sm c-vars" value="${escapeHtml(data ? data.vars.join(',') : getVarNames().join(','))}" placeholder="d1,d2"></div>
         <div class="field" style="flex:0 0 65px"><label>Op</label>
-          <select class="select input-sm c-op">${['==','>=','<=','>','<'].map(o => `<option ${data && data.op === o ? 'selected' : ''}>${o}</option>`).join('')}</select>
+          <select class="select input-sm c-op">${OPS.map(o => `<option value="${escapeHtml(o)}" ${data && data.op === o ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select>
         </div>
-        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${data ? data.k : 7}" min="0"></div>`;
+        <div class="field" style="flex:0 0 55px"><label>k</label><input type="number" class="input input-sm c-k" value="${escapeHtml(data ? data.k : 7)}" min="0"></div>`;
     }
     return `
       <div class="item-row">
@@ -1263,14 +1330,14 @@ const History = {
     }
     list.innerHTML = this.items.map((item, i) => {
       const time = new Date(item.timestamp).toLocaleString();
-      const pct = (item.probability * 100).toFixed(1);
+      const pct = (Number(item.probability) * 100).toFixed(1);
       return `<div class="history-item" data-idx="${i}">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <span class="hi-prob">${pct}%</span>
-          <span class="badge badge-accent">${item.solverType}</span>
+          <span class="badge badge-accent">${escapeHtml(item.solverType)}</span>
         </div>
-        <div class="hi-desc">${item.summary}</div>
-        <div class="hi-time">${time}</div>
+        <div class="hi-desc">${escapeHtml(item.summary)}</div>
+        <div class="hi-time">${escapeHtml(time)}</div>
       </div>`;
     }).join('');
 
@@ -1285,7 +1352,8 @@ const History = {
   restore(idx) {
     const item = this.items[idx];
     if (!item) return;
-    Builder.fromPuzzleSpec(item.puzzle);
+    try { Builder.fromPuzzleSpec(validatePuzzleSpec(item.puzzle)); }
+    catch (err) { Toast.show(`Cannot restore: ${err.message}`, 'error'); return; }
     // Re-display results
     const r = item.results;
     if (r.type === 'exact') Results.showExact(r.data, r.explainData);
@@ -1331,10 +1399,7 @@ const JsonEditor = {
   apply() {
     const text = document.getElementById('json-textarea').value;
     try {
-      const spec = JSON.parse(text);
-      if (!spec.variables || !spec.query) throw new Error('Missing "variables" or "query" field');
-      if (!Array.isArray(spec.variables)) throw new Error('"variables" must be an array');
-      if (!spec.constraints) spec.constraints = [];
+      const spec = validatePuzzleSpec(JSON.parse(text));
       Builder.fromPuzzleSpec(spec);
       this.close();
       Toast.show('Puzzle loaded from JSON', 'success');
@@ -1358,7 +1423,7 @@ const Share = {
   encodePuzzleToURL() {
     const puzzle = Builder.toPuzzleSpec();
     if (!puzzle) return;
-    const encoded = btoa(JSON.stringify(puzzle));
+    const encoded = encodeShare(puzzle);
     const url = `${location.origin}${location.pathname}?p=${encoded}`;
     this.copyToClipboard(url, 'Share URL');
   },
@@ -1367,7 +1432,7 @@ const Share = {
     const params = new URLSearchParams(location.search);
     const p = params.get('p');
     if (!p) return null;
-    try { return JSON.parse(atob(p)); } catch { return null; }
+    try { return validatePuzzleSpec(decodeShare(p)); } catch (err) { Toast.show(`Ignored invalid share link: ${err.message}`, 'error', 5000); return null; }
   }
 };
 
@@ -1425,7 +1490,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const n = document.getElementById('gen-coin-n').value;
       const spec = await API.generateCoin(n);
-      Builder.fromPuzzleSpec(spec);
+      Builder.fromPuzzleSpec(validatePuzzleSpec(spec));
       Toast.show('Random coin puzzle generated', 'success');
     } catch (err) { Toast.show(err.message, 'error'); }
   });
@@ -1434,7 +1499,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const n = document.getElementById('gen-dice-n').value;
       const sides = document.getElementById('gen-dice-sides').value;
       const spec = await API.generateDice(n, sides);
-      Builder.fromPuzzleSpec(spec);
+      Builder.fromPuzzleSpec(validatePuzzleSpec(spec));
       Toast.show('Random dice puzzle generated', 'success');
     } catch (err) { Toast.show(err.message, 'error'); }
   });
