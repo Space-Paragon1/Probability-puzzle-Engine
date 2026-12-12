@@ -14,7 +14,10 @@ Two samplers are used:
   is rare (a positive test for a rare disease, say).
 
 The estimate comes with a Wilson score interval (probabilities) or a normal interval
-(expectations), computed from the effective sample size ``(Σw)² / Σw²``.
+(expectations); weighted estimates use the delta-method variance of the ratio Σwt / Σw.
+
+With NumPy installed (the ``fast`` extra) large runs are vectorised; see
+:mod:`ppe.core.monte_carlo_np`.
 """
 
 from __future__ import annotations
@@ -22,10 +25,11 @@ from __future__ import annotations
 import math
 import random
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from fractions import Fraction
 from statistics import NormalDist
-from typing import Literal
+from typing import Any, Literal
 
 from ppe.core.evaluate import Compiler, Fn, Pred
 from ppe.core.model import Model, Value
@@ -47,6 +51,7 @@ LOW_ACCEPTANCE = 0.01
 BATCH = 1_000
 
 Sampler = Literal["auto", "rejection", "likelihood_weighting"]
+Engine = Literal["auto", "python", "numpy"]
 
 
 @dataclass(frozen=True)
@@ -64,6 +69,7 @@ class MonteCarloResult:
     stopped_early: bool = False
     warnings: tuple[str, ...] = ()
     method: Literal["monte_carlo"] = "monte_carlo"
+    engine: Literal["python", "numpy"] = field(default="python", compare=False)
     reason: str = ""
     elapsed_seconds: float = field(default=0.0, compare=False)
 
@@ -146,6 +152,67 @@ def _interval(
     return (lo, hi)
 
 
+def _halfwidth(
+    is_prob: bool, weighted: bool, n: int, sums: dict[str, float], confidence: float
+) -> float:
+    lo, hi = _interval(
+        is_prob,
+        weighted,
+        n,
+        sums["sw"],
+        sums["sw2"],
+        sums["swt"],
+        sums["s2t"],
+        sums["s2tt"],
+        confidence,
+    )
+    return (hi - lo) / 2
+
+
+NUMPY_MIN_SAMPLES = 20_000
+
+
+def _try_numpy(
+    engine: Engine,
+    puzzle: PuzzleSpec,
+    model: Model,
+    allowed: dict[int, frozenset[int]],
+    checks: list[EventNode],
+    n_samples: int,
+    seed: int | None,
+    target_halfwidth: float | None,
+    max_seconds: float | None,
+    halfwidth: Callable[[int, dict[str, float]], float],
+) -> dict[str, Any] | None:
+    """Run the NumPy sampler when requested or worthwhile; ``None`` means use Python."""
+    if engine == "python" or (engine == "auto" and n_samples < NUMPY_MIN_SAMPLES):
+        return None
+    try:
+        from ppe.core.monte_carlo_np import NotVectorizable, run_numpy
+    except ImportError:
+        if engine == "numpy":
+            raise ImportError(
+                "engine='numpy' needs NumPy: pip install 'probability-puzzle-engine[fast]'"
+            ) from None
+        return None
+    try:
+        return run_numpy(
+            puzzle,
+            model,
+            allowed,
+            checks,
+            n_samples,
+            seed,
+            target_halfwidth,
+            max_seconds,
+            halfwidth,
+        )
+    except NotVectorizable:
+        if engine == "numpy":
+            raise
+        return None
+
+
 class _Sampler:
     def __init__(self, model: Model, rng: random.Random, allowed: dict[int, frozenset[int]]):
         self.model = model
@@ -207,11 +274,16 @@ def solve_monte_carlo(
     sampler: Sampler = "auto",
     target_halfwidth: float | None = None,
     max_seconds: float | None = None,
+    engine: Engine = "auto",
 ) -> MonteCarloResult:
     """Estimate the answer to ``puzzle`` from at most ``n_samples`` samples.
 
     With ``target_halfwidth`` sampling stops as soon as the confidence interval is that
     narrow (checked every 1,000 samples). ``max_seconds`` caps the wall-clock time.
+
+    ``engine="numpy"`` uses the vectorised sampler (needs NumPy); ``"auto"`` picks it for
+    runs of at least 20,000 samples when NumPy is installed and the puzzle can be
+    vectorised, and otherwise uses the pure-Python sampler.
     """
     if isinstance(puzzle.query, (VarianceQuery, DistributionQuery)):
         raise ValueError("Monte Carlo supports probability and expectation queries only")
@@ -238,7 +310,29 @@ def solve_monte_carlo(
     trials = accepted = hits = 0
     sw = sw2 = swt = swt2 = s2t = s2tt = 0.0
     stopped_early = False
-    while trials < n_samples:
+    vec = _try_numpy(
+        engine,
+        puzzle,
+        model,
+        allowed if use_lw else {},
+        checks,
+        n_samples,
+        seed,
+        target_halfwidth,
+        max_seconds,
+        lambda n, s: _halfwidth(is_prob, use_lw, n, s, confidence),
+    )
+    if vec is not None:
+        trials, accepted, hits, stopped_early = (
+            vec["trials"],
+            vec["accepted"],
+            vec["hits"],
+            vec["stopped"],
+        )
+        sw, sw2, swt, swt2, s2t, s2tt = (
+            vec[k] for k in ("sw", "sw2", "swt", "swt2", "s2t", "s2tt")
+        )
+    while vec is None and trials < n_samples:
         batch = min(BATCH, n_samples - trials)
         for _ in range(batch):
             a, w = smp.sample()
@@ -265,6 +359,7 @@ def solve_monte_carlo(
                 break
 
     elapsed = time.perf_counter() - start
+    used: Literal["python", "numpy"] = "python" if vec is None else "numpy"
     counts = {"trials": trials, "given_hits": accepted, "query_hits": hits}
     acceptance = accepted / trials if trials else 0.0
     warnings: list[str] = []
@@ -295,6 +390,7 @@ def solve_monte_carlo(
             warnings=tuple(warnings),
             reason=reason,
             elapsed_seconds=elapsed,
+            engine=used,
         )
     if acceptance < LOW_ACCEPTANCE:
         warnings.append(
@@ -317,6 +413,7 @@ def solve_monte_carlo(
             warnings=tuple(warnings),
             reason=reason,
             elapsed_seconds=elapsed,
+            engine=used,
         )
     return MonteCarloResult(
         probability=None,
@@ -332,4 +429,5 @@ def solve_monte_carlo(
         warnings=tuple(warnings),
         reason=reason,
         elapsed_seconds=elapsed,
+        engine=used,
     )
