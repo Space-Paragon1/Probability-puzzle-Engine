@@ -1,97 +1,70 @@
+"""Exact solving: P(query | constraints), E[X | ...], Var[X | ...] and full PMFs.
+
+:func:`solve_exact` compiles the puzzle, lets :mod:`ppe.core.planner` pick between
+enumeration, symmetry reduction and the DP solver, and returns an
+:class:`~ppe.core.result.ExactSolveResult` whose answers are exact fractions.
+"""
+
 from __future__ import annotations
 
-from dataclasses import dataclass
+from ppe.core.dp import dp_table
+from ppe.core.enumerate import enumerate_table
+from ppe.core.evaluate import compile_given, compile_target
+from ppe.core.model import Model
+from ppe.core.planner import ExactMethod, Plan, choose_plan
+from ppe.core.result import ExactSolveResult, SolverError, finalize
+from ppe.core.symmetry import symmetric_table
+from ppe.dsl.schema import PuzzleSpec
 
-from ppe.core.constraint import eval_count_constraint, eval_sum_constraint, eval_value_constraint
-from ppe.core.state_space import build_state_space
-from ppe.dsl.schema import CountConstraint, PuzzleSpec, SumConstraint, ValueConstraint
-
-
-def _eval_constraint(assign: dict[str, str], c) -> bool:
-    if isinstance(c, CountConstraint):
-        return eval_count_constraint(assign, c)
-    if isinstance(c, ValueConstraint):
-        return eval_value_constraint(assign, c)
-    if isinstance(c, SumConstraint):
-        return eval_sum_constraint(assign, c)
-    raise ValueError(f"Unsupported constraint: {type(c)}")
+__all__ = ["ExactSolveResult", "run_plan", "solve_exact"]
 
 
-def _state_weight(assign: dict[str, str], puzzle: PuzzleSpec) -> float:
-    """Product of per-variable outcome weights (1.0 for uniform variables)."""
-    w = 1.0
-    for var in puzzle.variables:
-        if var.weights is not None:
-            idx = var.domain.index(assign[var.name])
-            w *= var.weights[idx]
-    return w
+def solve_exact(
+    puzzle: PuzzleSpec,
+    trace: bool = False,
+    max_trace: int = 50,
+    *,
+    method: ExactMethod = "auto",
+    max_states: int | None = None,
+) -> ExactSolveResult:
+    """Solve ``puzzle`` exactly.
 
-
-@dataclass(frozen=True)
-class ExactSolveResult:
-    probability: float
-    counts: dict[str, int]
-    weighted: bool = False
-    given_states: list[dict[str, str]] | None = None
-    hit_states: list[dict[str, str]] | None = None
-
-
-def solve_exact(puzzle: PuzzleSpec, trace: bool = False, max_trace: int = 50) -> ExactSolveResult:
+    If ``trace`` is true, up to ``max_trace`` states satisfying the constraints
+    (``given_states``) and the query (``hit_states``) are returned as well.
     """
-    Computes P(query | constraints) by enumeration.
+    model = Model.from_spec(puzzle)
+    plan = choose_plan(model, puzzle, method, max_states=max_states)
+    return run_plan(model, puzzle, plan, trace=trace, max_trace=max_trace)
 
-    When any variable has weights defined, uses weighted probability sums;
-    otherwise assumes uniform outcomes (each state equally likely).
 
-    If trace=True, returns up to max_trace example states for:
-      - given_states: states satisfying all constraints
-      - hit_states: states satisfying constraints AND query
-    """
-    var_domains = [(v.name, v.domain) for v in puzzle.variables]
-    is_weighted = any(v.weights is not None for v in puzzle.variables)
-
-    total = 0
-    given = 0
-    hit = 0
-    weight_total = 0.0
-    weight_given = 0.0
-    weight_hit = 0.0
-
-    given_states: list[dict[str, str]] = []
-    hit_states: list[dict[str, str]] = []
-
-    for assign in build_state_space(var_domains):
-        total += 1
-        w = _state_weight(assign, puzzle) if is_weighted else 1.0
-        weight_total += w
-
-        ok_given = all(_eval_constraint(assign, c) for c in puzzle.constraints)
-        if not ok_given:
-            continue
-
-        given += 1
-        weight_given += w
-        if trace and len(given_states) < max_trace:
-            given_states.append(assign)
-
-        ok_query = _eval_constraint(assign, puzzle.query)
-        if ok_query:
-            hit += 1
-            weight_hit += w
-            if trace and len(hit_states) < max_trace:
-                hit_states.append(assign)
-
-    if is_weighted:
-        prob = (weight_hit / weight_given) if weight_given > 0 else 0.0
+def run_plan(
+    model: Model,
+    puzzle: PuzzleSpec,
+    plan: Plan,
+    *,
+    trace: bool = False,
+    max_trace: int = 50,
+) -> ExactSolveResult:
+    if plan.method == "dp":
+        assert plan.dp is not None
+        table = dp_table(plan.dp)
+        if trace:
+            table.notes.append("The DP solver does not list individual states.")
     else:
-        prob = (hit / given) if given else 0.0
-
-    counts = {"total": total, "given": given, "hit": hit}
-
-    return ExactSolveResult(
-        probability=prob,
-        counts=counts,
-        weighted=is_weighted,
-        given_states=given_states if trace else None,
-        hit_states=hit_states if trace else None,
+        given = compile_given(model, puzzle)
+        target = compile_target(model, puzzle)
+        if plan.method == "symmetry":
+            table = symmetric_table(
+                model, plan.units, given, target, trace=trace, max_trace=max_trace
+            )
+        elif plan.method == "enumeration":
+            table = enumerate_table(model, given, target, trace=trace, max_trace=max_trace)
+        else:
+            raise SolverError("method_not_applicable", f"{plan.method} is not an exact method")
+    return finalize(
+        table,
+        puzzle.query_kind,
+        weighted=model.weighted,
+        method=plan.method,
+        reason=plan.reason,
     )
