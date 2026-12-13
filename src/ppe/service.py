@@ -12,7 +12,7 @@ import json
 from collections.abc import Callable
 from typing import Any, Literal
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from ppe import __version__
 from ppe.api.models import (
@@ -22,17 +22,21 @@ from ppe.api.models import (
     ParseRequest,
     TextResponse,
 )
+from ppe.continuous import ContinuousResult, ContinuousSpec, solve_continuous
 from ppe.core.exact import run_plan
 from ppe.core.explanation import build_explanation
 from ppe.core.model import Model
 from ppe.core.monte_carlo import solve_monte_carlo
 from ppe.core.planner import choose_plan
 from ppe.core.result import SolverError
+from ppe.daily import daily_puzzle
 from ppe.dsl.schema import AndEvent, PuzzleSpec
 from ppe.dsl.text import ParseError, apply_query, to_text
-from ppe.generate import FAMILIES, Difficulty, generate
+from ppe.export import anki_deck
+from ppe.generate import FAMILIES, Difficulty, generate, generate_batch
 from ppe.generate.render import render_question
 from ppe.library import GOLDEN
+from ppe.markov import ChainSpec, MarkovResult, MarkovSpec, PatternSpec, solve_markov
 from ppe.solve import naive_result, solve_exact
 
 ExactMethod = Literal["auto", "enumeration", "symmetry", "dp"]
@@ -140,6 +144,49 @@ def library() -> list[dict[str, Any]]:
     return [g.to_dict() for g in GOLDEN]
 
 
+MARKOV_ADAPTER: TypeAdapter[ChainSpec | PatternSpec] = TypeAdapter(MarkovSpec)
+
+#: Most cards one Anki export may hold.
+MAX_ANKI_CARDS = 200
+
+
+def markov(spec: ChainSpec | PatternSpec) -> MarkovResult:
+    return solve_markov(spec)
+
+
+def continuous(spec: ContinuousSpec) -> ContinuousResult:
+    return solve_continuous(spec)
+
+
+def daily(day: str | None = None) -> dict[str, Any]:
+    try:
+        return daily_puzzle(day)
+    except ValueError as exc:
+        raise SolverError("invalid_date", str(exc)) from None
+
+
+def anki(
+    source: Literal["generated", "library"] = "generated",
+    family: str = "any",
+    count: int = 20,
+    difficulty: Difficulty | None = None,
+    seed: int | None = None,
+    deck: str = "Probability puzzles",
+) -> dict[str, str]:
+    """An Anki import file: ``{"filename": ..., "content": ...}``."""
+    if not 1 <= count <= MAX_ANKI_CARDS:
+        raise SolverError("invalid_request", f"count must be between 1 and {MAX_ANKI_CARDS}")
+    if source == "library":
+        puzzles = [g.to_dict() for g in GOLDEN][:count]
+    else:
+        try:
+            batch = generate_batch(family, count, difficulty=difficulty, seed=seed)
+            puzzles = [g.to_dict() for g in batch]
+        except ValueError as exc:
+            raise SolverError("invalid_request", str(exc)) from None
+    return {"filename": "ppe-anki.txt", "content": anki_deck(puzzles, deck)}
+
+
 def health() -> dict[str, str]:
     return {"status": "ok", "version": __version__}
 
@@ -202,6 +249,10 @@ OPERATIONS: dict[str, Callable[[dict[str, Any]], Any]] = {
     "families": lambda a: families(),
     "library": lambda a: library(),
     "health": lambda a: health(),
+    "markov": lambda a: markov(MARKOV_ADAPTER.validate_python(a["puzzle"])),
+    "continuous": lambda a: continuous(ContinuousSpec.model_validate(a["puzzle"])),
+    "daily": lambda a: daily(**a),
+    "anki": lambda a: anki(**a),
 }
 
 

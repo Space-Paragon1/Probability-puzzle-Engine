@@ -6,6 +6,30 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Markov chains**: absorbing chains and waiting-for-a-pattern puzzles (expected flips
+  until HH, Penney's game, gambler's ruin) solved exactly over fractions, with the
+  first-step equations. `ppe markov`, `POST /v1/markov`, `ppe.solve_markov`.
+- **Continuous distributions**: uniform, triangular, normal, exponential and beta
+  variables (bounded or truncated), with `P(...)` and `E(...)` queries estimated on a
+  refined grid with an error estimate. `ppe continuous`, `POST /v1/continuous`,
+  `ppe.solve_continuous`.
+- **Puzzle of the day**: one deterministic puzzle per date, with a daily streak in the
+  web UI. `ppe daily`, `GET /v1/daily`, `ppe.daily_puzzle`.
+- **Anki export**: generated or library puzzles as an Anki import file with answers and
+  explanations. `ppe anki`, `GET /v1/export/anki`, `ppe.anki_deck`, and download buttons
+  in the web UI.
+- A *Chains & continuous* tab in the web UI and the playground.
+- The release workflow fills in a GitHub release that was created by hand instead of
+  failing.
+
+### Fixed
+
+- Generated questions that start with a variable name now start with a capital
+  ("Variable coin is chosen uniformly…").
+- Changing the `#tab` part of the address switches tabs in the web UI.
+
 ## [1.0.0] - 2026-12-12
 
 The first stable release: the work described in [ROADMAP.md](ROADMAP.md).

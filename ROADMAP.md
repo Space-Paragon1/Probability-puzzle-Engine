@@ -283,11 +283,23 @@ atoms. This phase brings it up to interview-level puzzles.
 
 ## After 1.0
 
-These are not planned. The maintainer can promote any of them into a phase.
+These were ideas, not commitments. The maintainer can promote any of them into a phase.
 
-- An optional OCaml or Rust core for verified or faster enumeration (this replaces the
-  old "OCaml backend" item).
-- Markov chains and absorbing-state puzzles, such as expected flips until HH.
-- Bounded continuous distributions through discretisation.
-- Puzzle-of-the-day and a shared leaderboard (needs a backend and storage).
-- Export to Anki decks.
+- [ ] ⬜ An optional OCaml or Rust core for verified or faster enumeration (this replaces
+  the old "OCaml backend" item). Not started: see the note below.
+- [x] ✅ Markov chains and absorbing-state puzzles, such as expected flips until HH
+  ([docs](docs/markov.md)).
+- [x] ✅ Bounded continuous distributions through discretisation
+  ([docs](docs/continuous.md)).
+- [x] ✅ Puzzle of the day ([docs](docs/daily-and-anki.md)).
+  - [ ] ⬜ A shared leaderboard. It needs a server with storage and accounts, which the
+    project does not have; the daily streak is kept in the browser instead.
+- [x] ✅ Export to Anki decks ([docs](docs/daily-and-anki.md)).
+
+**On a native core.** The exact solvers are already fast where it matters: the planner
+routes large puzzles to symmetry reduction or dynamic programming, which beat brute
+enumeration by orders of magnitude (see the benchmarks), and Monte Carlo has a NumPy
+engine. A Rust or OCaml core would speed up only the remaining brute-force enumeration,
+and it would mean compiled wheels for every platform, a second toolchain in CI, and no
+pure-Python install or Pyodide playground without a fallback. It is worth doing only if
+a real workload is bottlenecked on enumeration.

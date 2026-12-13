@@ -7,9 +7,9 @@ import os
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, Query, Request
+from fastapi import Body, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -24,10 +24,12 @@ from ppe.api.models import (
     ParseRequest,
     TextResponse,
 )
+from ppe.continuous import ContinuousResult, ContinuousSpec
 from ppe.core.result import SolverError
 from ppe.dsl.schema import PuzzleSpec
 from ppe.dsl.text import ParseError
 from ppe.generate import Difficulty
+from ppe.markov import ChainSpec, MarkovResult, PatternSpec
 
 _STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -45,6 +47,10 @@ ERRORS: dict[int | str, dict[str, Any]] = {
 TAGS = [
     {"name": "solve", "description": "Exact and Monte Carlo solving."},
     {"name": "puzzles", "description": "Generation, the golden library and the text syntax."},
+    {
+        "name": "beyond",
+        "description": "Markov chains, continuous distributions, the daily puzzle and Anki export.",
+    },
     {"name": "meta", "description": "Health and schema."},
 ]
 
@@ -342,6 +348,70 @@ def gen_dice_legacy(
 @app.get("/v1/library", tags=["puzzles"], summary="The golden puzzle library")
 def library_endpoint() -> list[dict[str, Any]]:
     return service.library()
+
+
+# ── Beyond discrete puzzles ──────────────────────────────────────────────────
+
+
+@app.post(
+    "/v1/markov",
+    tags=["beyond"],
+    summary="Absorbing Markov chains and waiting-for-a-pattern puzzles, solved exactly",
+    response_model=MarkovResult,
+    responses=ERRORS,
+)
+async def markov_endpoint(
+    spec: Annotated[ChainSpec | PatternSpec, Body(discriminator="kind")],
+) -> MarkovResult:
+    result: MarkovResult = await _run(service.markov, spec)
+    return result
+
+
+@app.post(
+    "/v1/continuous",
+    tags=["beyond"],
+    summary="Bounded continuous distributions, solved on a refined grid",
+    response_model=ContinuousResult,
+    responses=ERRORS,
+)
+async def continuous_endpoint(spec: ContinuousSpec) -> ContinuousResult:
+    result: ContinuousResult = await _run(service.continuous, spec)
+    return result
+
+
+@app.get(
+    "/v1/daily",
+    tags=["beyond"],
+    summary="The puzzle of the day (the same for everyone on a given date)",
+    responses=ERRORS,
+)
+def daily_endpoint(
+    date: Annotated[str | None, Query(description="YYYY-MM-DD; default today (UTC)")] = None,
+) -> dict[str, Any]:
+    return service.daily(date)
+
+
+@app.get(
+    "/v1/export/anki",
+    tags=["beyond"],
+    summary="Download puzzles as an Anki import file",
+    response_class=PlainTextResponse,
+    responses=ERRORS,
+)
+def anki_endpoint(
+    source: Literal["generated", "library"] = "generated",
+    family: Literal[
+        "coins", "dice", "cards", "urns", "bayes", "streaks", "expected_value", "any"
+    ] = "any",
+    count: Annotated[int, Query(ge=1, le=service.MAX_ANKI_CARDS)] = 20,
+    difficulty: Difficulty | None = None,
+    seed: int | None = None,
+) -> PlainTextResponse:
+    out = service.anki(source, family, count, difficulty, seed)
+    return PlainTextResponse(
+        out["content"],
+        headers={"Content-Disposition": f'attachment; filename="{out["filename"]}"'},
+    )
 
 
 @app.get("/favicon.ico", include_in_schema=False)
