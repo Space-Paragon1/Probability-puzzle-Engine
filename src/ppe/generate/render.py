@@ -181,10 +181,12 @@ def _describe_group(ctx: _Ctx, g: list[VariableSpec]) -> str:
         return f"{noun} rolled ({names}), each face with probability {weights}."
     dom = ", ".join(v.domain)
     if uniform:
-        return f"{names} {'is' if n == 1 else 'are each'} chosen uniformly from {{{dom}}}."
+        noun = "Variable" if n == 1 else "Variables"
+        return f"{noun} {names} {'is' if n == 1 else 'are each'} chosen uniformly from {{{dom}}}."
     weights = ", ".join(f"{x}: {format_fraction(p)}" for x, p in zip(v.domain, ps, strict=True))
     verb = "takes" if n == 1 else "each take"
-    return f"{names} {verb} a value in {{{dom}}} with probabilities {weights}."
+    noun = "Variable" if n == 1 else "Variables"
+    return f"{noun} {names} {verb} a value in {{{dom}}} with probabilities {weights}."
 
 
 def _describe_dependent(v: VariableSpec) -> str:

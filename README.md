@@ -40,6 +40,11 @@ method: enumeration (the state space is small (36 states), so every state is enu
   English questions and deduplicated.
 - **Practice mode.** Answers are graded exactly, hints come one step at a time, and the
   difficulty adapts to your streak.
+- **Beyond finite puzzles.** Markov chains and pattern waiting times solved exactly
+  (expected flips until HH is 6), and continuous distributions estimated with an error
+  bound (P(x + y < 1) for two uniforms ≈ 0.4998 ± 0.0004).
+- **A puzzle of the day and Anki decks.** One shared puzzle per date with a daily
+  streak, and any set of puzzles exported as flash cards with full explanations.
 - **Everywhere.** Python API, `ppe` command line, REST API with an accessible web UI,
   Docker image, and an in-browser playground.
 
@@ -59,6 +64,10 @@ ppe solve --dice 2 "Dist[d1 + d2]"
 ppe explain examples/two_coins.json --format md
 ppe generate --family cards --difficulty hard -n 10 --format md
 ppe library monty-hall | ppe solve -
+ppe markov --pattern HTH --pattern HHT     # Penney's game: HHT wins 2/3
+ppe continuous "E(max(x, y))" --var x=uniform --var y=uniform       # ≈ 0.666667
+ppe daily                                    # today's puzzle
+ppe anki -n 50 -o deck.txt                   # flash cards for Anki
 ppe serve                                    # web UI and API on http://127.0.0.1:8000
 docker compose up                            # the same, in a container
 ```
@@ -72,7 +81,9 @@ print(explain(spec).to_markdown())  # the steps
 ```
 
 The [text syntax](docs/text-syntax.md), the [JSON DSL](docs/dsl.md), the
-[REST API](docs/rest-api.md) and the [solvers](docs/solvers.md) are documented in `docs/`.
+[REST API](docs/rest-api.md), the [solvers](docs/solvers.md), [Markov chains](docs/markov.md),
+[continuous distributions](docs/continuous.md) and the
+[puzzle of the day and Anki export](docs/daily-and-anki.md) are documented in `docs/`.
 
 ## Golden puzzles
 

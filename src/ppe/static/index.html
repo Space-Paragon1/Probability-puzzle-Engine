@@ -181,6 +181,7 @@ footer.app { text-align: center; color: var(--muted); font-size: .8rem; padding:
     <button role="tab" id="tab-solve" aria-controls="view-solve" aria-selected="true">Solve</button>
     <button role="tab" id="tab-practice" aria-controls="view-practice" aria-selected="false" tabindex="-1">Practice</button>
     <button role="tab" id="tab-library" aria-controls="view-library" aria-selected="false" tabindex="-1">Library</button>
+    <button role="tab" id="tab-more" aria-controls="view-more" aria-selected="false" tabindex="-1">Chains &amp; continuous</button>
   </div>
   <span class="spacer"></span>
   <span class="backend-badge" id="backend-badge"></span>
@@ -303,6 +304,7 @@ footer.app { text-align: center; color: var(--muted); font-size: .8rem; padding:
             </select>
           </div>
           <button class="btn primary" type="button" id="btn-new-puzzle">New puzzle</button>
+          <button class="btn" type="button" id="btn-daily">Puzzle of the day</button>
         </div>
         <p class="hint">Adaptive difficulty moves up after three clean answers in a row (right first
           time, no hints) and down after two misses. Progress is saved in this browser only.</p>
@@ -310,7 +312,9 @@ footer.app { text-align: center; color: var(--muted); font-size: .8rem; padding:
           <div>Streak <strong id="stat-streak">0</strong></div>
           <div>Best <strong id="stat-best">0</strong></div>
           <div>Solved <strong id="stat-solved">0</strong> of <strong id="stat-attempted">0</strong></div>
+          <div>Daily streak <strong id="stat-daily">0</strong></div>
           <button class="btn small" type="button" id="btn-reset-progress">Reset progress</button>
+          <button class="btn small" type="button" id="btn-anki-practice">Anki deck (20 puzzles)</button>
         </div>
       </section>
 
@@ -354,8 +358,78 @@ footer.app { text-align: center; color: var(--muted); font-size: .8rem; padding:
       <input id="library-search" type="search" placeholder="Monty Hall, poker, Bayes…" aria-describedby="library-count">
     </div>
     <p class="hint" id="library-count" aria-live="polite"></p>
+    <button class="btn small" type="button" id="btn-anki-library">Download as an Anki deck</button>
   </section>
   <div class="library-grid" id="library-list"></div>
+</section>
+
+<!-- ── Chains and continuous ────────────────────────────────────────────── -->
+<section id="view-more" role="tabpanel" aria-labelledby="tab-more" hidden>
+  <div class="layout">
+    <div>
+      <section class="card" aria-labelledby="pattern-h">
+        <h2 id="pattern-h">Wait for a pattern</h2>
+        <p class="hint">Flip a coin (or roll a die) until one of the patterns appears. Exact expected
+          wait and the chance each pattern comes first, as in Penney's game.</p>
+        <form id="pattern-form" novalidate>
+          <div class="row">
+            <div class="field">
+              <label for="pattern-alphabet">Draws</label>
+              <select id="pattern-alphabet">
+                <option value="HT">Fair coin (H, T)</option>
+                <option value="123456">Fair die (1–6)</option>
+              </select>
+            </div>
+            <div class="field" style="flex:1">
+              <label for="pattern-input">Patterns</label>
+              <input id="pattern-input" value="HTH, HHT" autocomplete="off" spellcheck="false" aria-describedby="pattern-help">
+            </div>
+          </div>
+          <p class="hint" id="pattern-help">Separate patterns with commas, e.g. <code>HH</code> or <code>HTH, HHT</code>.</p>
+          <button class="btn primary" type="submit" id="btn-pattern">Solve</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="chain-h">
+        <h2 id="chain-h">Custom Markov chain</h2>
+        <form id="chain-form" novalidate>
+          <div class="field">
+            <label for="chain-json">Transitions as JSON</label>
+            <textarea id="chain-json" rows="8" spellcheck="false" aria-describedby="chain-help"></textarea>
+            <p class="hint" id="chain-help">Weights out of each state; states with no way out are absorbing.
+              The example is gambler's ruin: start with 1, stop at 0 or 4.</p>
+          </div>
+          <button class="btn primary" type="submit" id="btn-chain">Solve</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="cont-h">
+        <h2 id="cont-h">Continuous distributions</h2>
+        <form id="cont-form" novalidate>
+          <div class="field">
+            <label for="cont-vars">Variables, one per line</label>
+            <textarea id="cont-vars" rows="3" spellcheck="false" aria-describedby="cont-vars-help">x = uniform 0 1
+y = uniform 0 1</textarea>
+            <p class="hint" id="cont-vars-help"><code>uniform low high</code>, <code>triangular low mode high</code>,
+              <code>normal mean sd [low high]</code>, <code>exponential rate [high]</code>, <code>beta a b</code>.</p>
+          </div>
+          <div class="field">
+            <label for="cont-query">Query</label>
+            <input id="cont-query" value="P(x + y < 1 | x > 0.25)" autocomplete="off" spellcheck="false" aria-describedby="cont-help">
+            <p class="hint" id="cont-help"><code>P(event | condition)</code> or <code>E(expr | condition)</code>, with
+              <code>+ - * / **</code>, <code>and</code>/<code>or</code>/<code>not</code>, <code>abs min max sqrt exp log</code>.</p>
+          </div>
+          <button class="btn primary" type="submit" id="btn-cont">Solve</button>
+        </form>
+      </section>
+    </div>
+    <div>
+      <section class="card" id="more-results" aria-labelledby="more-results-h" aria-live="polite">
+        <h2 id="more-results-h">Result</h2>
+        <div id="more-results-body"><p class="placeholder">Solve one of the puzzles on the left.</p></div>
+      </section>
+    </div>
+  </div>
 </section>
 </main>
 
@@ -463,6 +537,10 @@ const ROUTES = {
   generate: a => ['GET', `v1/generate/${encodeURIComponent(a.family || 'any')}`, null, pick(a, ['difficulty', 'seed'])],
   library: () => ['GET', 'v1/library', null, {}],
   health: () => ['GET', 'v1/health', null, {}],
+  markov: a => ['POST', 'v1/markov', a.puzzle, {}],
+  continuous: a => ['POST', 'v1/continuous', a.puzzle, {}],
+  daily: a => ['GET', 'v1/daily', null, pick(a, ['day']).day ? { date: a.day } : {}],
+  anki: a => ['GET', 'v1/export/anki', null, pick(a, ['source', 'family', 'count', 'difficulty', 'seed'])],
 };
 const HttpBackend = {
   label: 'server',
@@ -479,6 +557,9 @@ const HttpBackend = {
       });
     } catch {
       throw new ApiError(0, { error: { code: 'network', message: 'Could not reach the server.' } });
+    }
+    if (resp.ok && (resp.headers.get('content-type') || '').startsWith('text/plain')) {
+      return { filename: 'ppe-anki.txt', content: await resp.text() };
     }
     const data = await resp.json().catch(() => null);
     if (!resp.ok) throw new ApiError(resp.status, data);
@@ -502,7 +583,8 @@ const PyodideBackend = {
       await micropip.install(new URL(CONFIG.wheel || 'ppe.whl', location.href).href, { deps: false });
       this.fn = py.pyimport('ppe.service').call;
       banner.hidden = true;
-      py.loadPackage(['numpy']).catch(() => {});  // speeds up Monte Carlo once it arrives
+      // NumPy speeds up Monte Carlo once it arrives; continuous puzzles wait for it.
+      this.numpy = py.loadPackage(['numpy']).catch(() => {});
     } catch (e) {
       banner.textContent = `Python could not start in this browser: ${e.message || e}`;
       throw e;
@@ -510,6 +592,7 @@ const PyodideBackend = {
     return this;
   },
   async call(op, args = {}) {
+    if (op === 'continuous') await this.numpy;
     await nextFrame();  // let "Working…" paint before Python blocks the main thread
     const payload = Object.assign({}, args);
     if (op === 'solve' || op === 'monte_carlo') payload.max_seconds = 10;
@@ -947,8 +1030,20 @@ let progress = Object.assign({}, FRESH, store.get(PROGRESS_KEY, {}));
 let current = null;
 const HINT_KINDS = new Set(['variables', 'sample_space', 'condition', 'query', 'recurrence']);
 
+const DAILY_KEY = 'ppe.daily.v1';
+let dailySolved = new Set(store.get(DAILY_KEY, []).filter(d => typeof d === 'string'));
+const isoDay = d => d.toISOString().slice(0, 10);
+function dailyStreak() {
+  // Consecutive solved days ending today, or yesterday if today is not solved yet.
+  const day = new Date();
+  if (!dailySolved.has(isoDay(day))) day.setUTCDate(day.getUTCDate() - 1);
+  let n = 0;
+  while (dailySolved.has(isoDay(day))) { n++; day.setUTCDate(day.getUTCDate() - 1); }
+  return n;
+}
 function renderProgress() {
   progress.level = Math.max(0, Math.min(2, progress.level | 0));
+  $('#stat-daily').textContent = dailyStreak();
   $('#stat-streak').textContent = progress.streak;
   $('#stat-best').textContent = progress.best;
   $('#stat-solved').textContent = progress.solved;
@@ -969,7 +1064,8 @@ async function newPuzzle(fromLibrary) {
     $('#practice-card').hidden = false;
     $('#practice-question').textContent = puzzle.question;
     $('#practice-text').textContent = puzzle.text;
-    $('#practice-tier').textContent = puzzle.difficulty ? puzzle.difficulty.tier : 'library';
+    const tier = puzzle.difficulty ? puzzle.difficulty.tier : 'library';
+    $('#practice-tier').textContent = puzzle.date ? `Daily #${puzzle.number} · ${tier}` : tier;
     $('#practice-answer').value = '';
     $('#practice-answer').removeAttribute('aria-invalid');
     $('#practice-feedback').replaceChildren();
@@ -1014,6 +1110,10 @@ function checkAnswer(ev) {
         }
       } else progress.clean = 0;
     }
+    if (current.puzzle.date && !current.revealed && !dailySolved.has(current.puzzle.date)) {
+      dailySolved.add(current.puzzle.date);
+      store.set(DAILY_KEY, [...dailySolved].sort().slice(-400));
+    }
     feedback('ok', `Correct! The answer is ${current.puzzle.answer}.${current.usedHints ? ' (You used hints.)' : ''}`);
   } else {
     if (!current.missed && !current.solved && !current.revealed) {
@@ -1027,6 +1127,27 @@ function checkAnswer(ev) {
     feedback('bad', `Not quite: ${fracText(guess)} is not the answer. Try again or take a hint.`);
   }
   renderProgress();
+}
+async function dailyPuzzle() {
+  const btn = $('#btn-daily');
+  busy(btn, true);
+  try {
+    const puzzle = await api('daily', { day: isoDay(new Date()) });
+    await newPuzzle(puzzle);
+  } catch (e) { toast(e.message, 'error'); } finally { busy(btn, false); }
+}
+async function downloadAnki(button, args) {
+  busy(button, true);
+  try {
+    const deck = await api('anki', args);
+    const url = URL.createObjectURL(new Blob([deck.content], { type: 'text/plain;charset=utf-8' }));
+    const a = h('a', { attrs: { href: url, download: deck.filename } });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    toast('Deck downloaded. In Anki choose File → Import and pick the file.', 'ok');
+  } catch (e) { toast(e.message, 'error'); } finally { busy(button, false); }
 }
 async function ensureSteps() {
   if (!current.steps) current.steps = (await api('explain', { puzzle: current.puzzle.spec })).steps;
@@ -1103,8 +1224,99 @@ function practiseLibrary(p) {
   newPuzzle({ question: p.question, text: p.query, answer: p.answer, spec: p.spec });
 }
 
+// ── Chains and continuous ───────────────────────────────────────────────────
+const CHAIN_EXAMPLE = { kind: 'chain', start: '1', transitions: { 1: { 0: 1, 2: 1 }, 2: { 1: 1, 3: 1 }, 3: { 2: 1, 4: 1 } } };
+const DIST_PARAMS = {
+  uniform: ['low', 'high'], triangular: ['low', 'mode', 'high'], normal: ['mean', 'sd', 'low', 'high'],
+  exponential: ['rate', 'high'], beta: ['a', 'b'],
+};
+function moreResult(...nodes) { $('#more-results-body').replaceChildren(...nodes); }
+function moreError(e) { moreResult(h('div', { class: 'notice bad', attrs: { role: 'alert' }, text: e.message })); }
+function answerBlock(label, value, decimal) {
+  return h('div', {}, h('p', { class: 'answer-label', text: label }),
+    h('div', { class: 'answer' }, h('span', { class: 'answer-fraction', text: value }),
+      decimal ? h('span', { class: 'answer-decimal', text: decimal }) : null));
+}
+function renderMarkov(r, isPattern) {
+  const max = Math.max(...Object.values(r.absorption_float), 0) || 1;
+  const rows = Object.entries(r.absorption).map(([a, f]) => h('tr', {},
+    h('th', { scope: 'row', text: isPattern ? `${a} first` : `ends in ${a}` }), h('td', { text: f }),
+    h('td', { text: num(r.absorption_float[a]) }),
+    h('td', { class: 'bar-cell', attrs: { 'aria-hidden': 'true' } },
+      h('div', { class: 'bar', attrs: { style: `width:${(r.absorption_float[a] / max) * 100}%` } }))));
+  const steps = r.expected_steps.includes('/') ? `≈ ${num(r.expected_steps_float)}` : '';
+  moreResult(
+    answerBlock(isPattern ? 'Expected number of draws' : 'Expected number of steps', r.expected_steps, steps),
+    h('table', { class: 'dist-table', style: 'margin-top:1rem' }, h('caption', { text: 'How it ends' }),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Outcome' }), h('th', { scope: 'col', text: 'Probability' }),
+        h('th', { scope: 'col', text: 'Decimal' }), h('td', { attrs: { 'aria-hidden': 'true' } }))),
+      h('tbody', {}, rows)),
+    r.equations.length ? h('details', { style: 'margin-top:1rem' }, h('summary', { text: 'First-step equations' }),
+      h('pre', { class: 'text', text: r.equations.join('\n') }),
+      h('p', { class: 'hint', text: 'E[s] is the expected number of steps left from state s; solving these together gives the answer.' })) : null);
+}
+async function onPattern(ev) {
+  ev.preventDefault();
+  const alphabet = Object.fromEntries([...$('#pattern-alphabet').value].map(s => [s, 1]));
+  const patterns = $('#pattern-input').value.split(/[,\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  const btn = $('#btn-pattern');
+  busy(btn, true);
+  try { renderMarkov(await api('markov', { puzzle: { kind: 'patterns', alphabet, patterns } }), true); }
+  catch (e) { moreError(e); } finally { busy(btn, false); }
+}
+async function onChain(ev) {
+  ev.preventDefault();
+  let spec;
+  try { spec = JSON.parse($('#chain-json').value); }
+  catch (e) { moreError(new Error(`The chain is not valid JSON: ${e.message}`)); return; }
+  if (spec && typeof spec === 'object' && !spec.kind) spec.kind = 'chain';
+  const btn = $('#btn-chain');
+  busy(btn, true);
+  try { renderMarkov(await api('markov', { puzzle: spec }), false); }
+  catch (e) { moreError(e); } finally { busy(btn, false); }
+}
+function parseContinuousVars(text) {
+  const vars = {};
+  for (const [i, raw] of text.split('\n').entries()) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^([A-Za-z_]\w*)\s*=\s*([a-z]+)\s*(.*)$/);
+    if (!m || !DIST_PARAMS[m[2]]) throw new Error(`Line ${i + 1}: write it as "x = uniform 0 1" (${Object.keys(DIST_PARAMS).join(', ')}).`);
+    const nums = m[3].split(/[\s,]+/).filter(Boolean);
+    const keys = DIST_PARAMS[m[2]];
+    if (nums.length > keys.length) throw new Error(`Line ${i + 1}: ${m[2]} takes at most ${keys.length} numbers (${keys.join(', ')}).`);
+    const d = { dist: m[2] };
+    nums.forEach((v, j) => {
+      const x = Number(v);
+      if (!Number.isFinite(x)) throw new Error(`Line ${i + 1}: ${v} is not a number.`);
+      d[keys[j]] = x;
+    });
+    vars[m[1]] = d;
+  }
+  if (!Object.keys(vars).length) throw new Error('Add at least one variable.');
+  return vars;
+}
+async function onContinuous(ev) {
+  ev.preventDefault();
+  let puzzle;
+  try { puzzle = { kind: 'continuous', variables: parseContinuousVars($('#cont-vars').value), query: $('#cont-query').value }; }
+  catch (e) { moreError(e); return; }
+  const btn = $('#btn-cont');
+  busy(btn, true);
+  try {
+    const r = await api('continuous', { puzzle });
+    moreResult(
+      answerBlock(puzzle.query, `≈ ${num(r.estimate)}`, `± ${r.error_estimate.toExponential(1)}`),
+      r.kind === 'probability' ? h('div', { class: 'meter', attrs: { role: 'img', 'aria-label': `Probability ${pct(r.estimate)}` } },
+        h('div', { attrs: { style: `width:${Math.min(100, Math.max(0, r.estimate * 100))}%` } })) : null,
+      h('dl', { class: 'stats' }, stat('Bins per variable', r.bins), stat('Grid points', r.grid_points.toLocaleString()),
+        stat('Coarse grid', num(r.coarse)), stat('Fine grid', num(r.fine))),
+      h('p', { class: 'hint', text: 'Each range is cut into equal bins weighted by their exact probability; the answer is computed on a grid and again on one twice as fine, and the change between them gives the error estimate.' }));
+  } catch (e) { moreError(e); } finally { busy(btn, false); }
+}
+
 // ── Tabs, theme and start-up ────────────────────────────────────────────────
-const TABS = ['solve', 'practice', 'library'];
+const TABS = ['solve', 'practice', 'library', 'more'];
 function selectTab(name, focus = false) {
   for (const t of TABS) {
     const tab = $(`#tab-${t}`);
@@ -1117,6 +1329,7 @@ function selectTab(name, focus = false) {
   if (location.hash !== `#${name}`) history.replaceState(null, '', `${location.pathname}${location.search}#${name}`);
   if (name === 'library') loadLibrary();
 }
+window.addEventListener('hashchange', () => { const n = location.hash.slice(1); if (TABS.includes(n)) selectTab(n); });
 $('#tabs').addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) selectTab(t.id.slice(4)); });
 $('#tabs').addEventListener('keydown', e => {
   const i = TABS.indexOf((document.activeElement.id || '').slice(4));
@@ -1156,6 +1369,16 @@ $('#examples').append(...EXAMPLES.map(([label, vars, draws, text]) => h('button'
   on: { click: () => { setPuzzle({ variables: vars, draws, text }); onSolve(); } },
 }, label)));
 $('#btn-new-puzzle').addEventListener('click', () => newPuzzle());
+$('#btn-daily').addEventListener('click', dailyPuzzle);
+$('#btn-anki-practice').addEventListener('click', e => downloadAnki(e.currentTarget, {
+  source: 'generated', family: $('#practice-family').value, count: 20,
+  difficulty: $('#practice-difficulty').value === 'adaptive' ? undefined : $('#practice-difficulty').value,
+}));
+$('#btn-anki-library').addEventListener('click', e => downloadAnki(e.currentTarget, { source: 'library', count: 200 }));
+$('#chain-json').value = JSON.stringify(CHAIN_EXAMPLE, null, 2);
+$('#pattern-form').addEventListener('submit', onPattern);
+$('#chain-form').addEventListener('submit', onChain);
+$('#cont-form').addEventListener('submit', onContinuous);
 $('#practice-form').addEventListener('submit', checkAnswer);
 $('#btn-hint').addEventListener('click', onHint);
 $('#btn-reveal').addEventListener('click', onReveal);
