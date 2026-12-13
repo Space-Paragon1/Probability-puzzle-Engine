@@ -15,6 +15,10 @@ OpenAPI schema.
 | `GET /v1/generate/{family}` | a generated puzzle; `difficulty`, `seed` |
 | `GET /v1/generate` | the families and difficulties |
 | `GET /v1/library` | the golden puzzles with specs and answers |
+| `POST /v1/markov` | an absorbing chain or pattern puzzle → exact expected steps and absorption probabilities ([Markov chains](markov.md)) |
+| `POST /v1/continuous` | continuous variables and a `P(...)`/`E(...)` query → an estimate with an error estimate ([Continuous distributions](continuous.md)) |
+| `GET /v1/daily` | the puzzle of the day; `date=YYYY-MM-DD` |
+| `GET /v1/export/anki` | an Anki import file (`text/plain`); `source=generated\|library`, `family`, `count`, `difficulty`, `seed` |
 | `GET /v1/schema` | the puzzle JSON Schema |
 | `GET /v1/health` | `{"status": "ok", "version"}` |
 

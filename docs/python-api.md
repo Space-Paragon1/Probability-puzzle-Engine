@@ -38,6 +38,34 @@ Everything below is importable from the top-level package (`from ppe import solv
 
 ::: ppe.dsl.text.to_text
 
+## Markov chains and continuous distributions
+
+::: ppe.markov.solve_markov
+
+::: ppe.markov.PatternSpec
+    options:
+      members: false
+
+::: ppe.markov.ChainSpec
+    options:
+      members: false
+
+::: ppe.markov.MarkovResult
+
+::: ppe.continuous.solve_continuous
+
+::: ppe.continuous.ContinuousSpec
+    options:
+      members: false
+
+::: ppe.continuous.ContinuousResult
+
+## Puzzle of the day and Anki
+
+::: ppe.daily.daily_puzzle
+
+::: ppe.export.anki_deck
+
 ## Generation
 
 ::: ppe.generate.generate

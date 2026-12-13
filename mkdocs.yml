@@ -31,6 +31,9 @@ nav:
       - JSON DSL reference: dsl.md
       - Solvers: solvers.md
       - Puzzle generation: generation.md
+      - Markov chains: markov.md
+      - Continuous distributions: continuous.md
+      - Puzzle of the day and Anki: daily-and-anki.md
       - Cookbook: cookbook.md
   - Interfaces:
       - Command line: cli.md
