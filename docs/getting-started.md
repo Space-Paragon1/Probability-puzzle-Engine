@@ -4,7 +4,7 @@
 
 ```console
 pip install probability-puzzle-engine          # the solver, CLI and server
-pip install "probability-puzzle-engine[fast]"  # adds NumPy for fast Monte Carlo
+pip install "probability-puzzle-engine[fast]"  # adds NumPy: faster Monte Carlo, and continuous puzzles
 ```
 
 Python 3.10 or newer is required. Until the package is on PyPI, install from a clone
