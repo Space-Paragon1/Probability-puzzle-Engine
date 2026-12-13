@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -234,7 +235,8 @@ def test_keyboard_tabs_and_theme(page: Any, server_url: str) -> None:
     assert page.evaluate("document.activeElement.id") == "tab-practice"
     assert page.is_visible("#view-practice")
     page.keyboard.press("End")
-    assert page.evaluate("document.activeElement.id") == "tab-library"
+    assert page.evaluate("document.activeElement.id") == "tab-more"
+    assert page.is_visible("#view-more")
     page.keyboard.press("Home")
     assert page.get_attribute("#tab-solve", "aria-selected") == "true"
     before = page.evaluate("document.documentElement.dataset.theme")
@@ -263,14 +265,7 @@ def test_every_form_control_has_a_label(page: Any, server_url: str) -> None:
     assert unlabeled == []
 
 
-@pytest.mark.parametrize("theme", ["light", "dark"])
-def test_text_contrast_meets_wcag_aa(page: Any, server_url: str, theme: str) -> None:
-    page.goto(server_url)
-    page.evaluate(f"localStorage.setItem('ppe.theme', JSON.stringify('{theme}'))")
-    page.reload()
-    _solve(page)
-    failures = page.evaluate(
-        """() => {
+_CONTRAST_JS = """() => {
           const parse = c => (c.match(/[\\d.]+/g) || []).map(Number);
           const lum = ([r, g, b]) => {
             const f = v => {
@@ -299,5 +294,108 @@ def test_text_contrast_meets_wcag_aa(page: Any, server_url: str, theme: str) -> 
           }
           return [...new Set(out)];
         }"""
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_text_contrast_meets_wcag_aa(page: Any, server_url: str, theme: str) -> None:
+    page.goto(server_url)
+    page.evaluate(f"localStorage.setItem('ppe.theme', JSON.stringify('{theme}'))")
+    page.reload()
+    _solve(page)
+    assert page.evaluate(_CONTRAST_JS) == []
+    page.click("#tab-more")
+    page.click("#btn-pattern")
+    _more_result(page)
+    assert page.evaluate(_CONTRAST_JS) == []
+
+
+def _more_result(page: Any) -> str:
+    page.wait_for_function(
+        "!document.querySelector('#btn-pattern').disabled"
+        " && !document.querySelector('#btn-chain').disabled"
+        " && !document.querySelector('#btn-cont').disabled"
+        " && !document.querySelector('#more-results-body .placeholder')"
     )
-    assert failures == []
+    return str(page.inner_text("#more-results-body"))
+
+
+def test_markov_patterns_and_custom_chain(page: Any, server_url: str) -> None:
+    page.goto(server_url + "#more")
+    page.click("#btn-pattern")
+    text = _more_result(page)
+    assert page.inner_text("#more-results-body .answer-fraction") == "6"
+    for part in ("HHT first", "2/3", "1/3"):
+        assert part in text
+    page.click("summary:has-text('First-step equations')")
+    assert "E[start] = 1" in page.inner_text("#more-results-body pre")
+
+    page.click("#btn-chain")
+    page.wait_for_function(
+        "document.querySelector('#more-results-body').textContent.includes('ends in 0')"
+    )
+    text = page.inner_text("#more-results-body")
+    assert "3/4" in text
+    assert "1/4" in text
+    assert page.inner_text("#more-results-body .answer-fraction") == "3"
+
+    page.fill("#chain-json", "{not json")
+    page.click("#btn-chain")
+    page.wait_for_selector("#more-results-body .notice.bad")
+    assert "not valid JSON" in page.inner_text("#more-results-body")
+    page.fill("#pattern-input", "H, HT")
+    page.click("#btn-pattern")
+    page.wait_for_function(
+        "document.querySelector('#more-results-body').textContent.includes('contains')"
+    )
+
+
+def test_continuous_query(page: Any, server_url: str) -> None:
+    page.goto(server_url + "#more")
+    page.click("#btn-cont")
+    _more_result(page)
+    # P(x + y < 1 | x > 1/4) for independent uniforms = (9/32) / (3/4) = 3/8.
+    value = float(page.inner_text("#more-results-body .answer-fraction").lstrip("≈ "))
+    assert abs(value - 0.375) < 1e-3
+    assert page.locator("#more-results-body [role=img]").count() == 1
+    page.fill("#cont-vars", "x = gamma 1")
+    page.click("#btn-cont")
+    page.wait_for_selector("#more-results-body .notice.bad")
+    assert "Line 1" in page.inner_text("#more-results-body")
+
+
+def test_daily_puzzle_counts_towards_the_daily_streak(page: Any, server_url: str) -> None:
+    page.goto(server_url + "#practice")
+    page.click("#btn-daily")
+    page.wait_for_selector("#practice-card:not([hidden])")
+    assert page.inner_text("#practice-tier").startswith("Daily #")
+    assert page.inner_text("#stat-daily") == "0"
+    answer = page.evaluate("current.puzzle.answer")
+    page.fill("#practice-answer", answer)
+    page.click("#btn-check")
+    page.wait_for_selector("#practice-feedback .notice.ok")
+    assert page.inner_text("#stat-daily") == "1"
+    page.reload()
+    assert page.inner_text("#stat-daily") == "1"
+
+
+def test_anki_decks_download(page: Any, server_url: str) -> None:
+    page.goto(server_url + "#library")
+    page.wait_for_selector(".library-item")
+    with page.expect_download() as info:
+        page.click("#btn-anki-library")
+    path = info.value.path()
+    text = Path(path).read_text(encoding="utf-8")
+    assert text.startswith("#separator:tab\n#html:true")
+    assert text.count("\n") > 20
+    assert info.value.suggested_filename == "ppe-anki.txt"
+
+
+def test_new_tab_controls_have_labels(page: Any, server_url: str) -> None:
+    page.goto(server_url + "#more")
+    unlabeled = page.evaluate(
+        """() => [...document.querySelectorAll(
+                 '#view-more input, #view-more select, #view-more textarea')]
+              .filter(el => !(el.labels && el.labels.length) && !el.getAttribute('aria-label'))
+              .map(el => el.id)"""
+    )
+    assert unlabeled == []

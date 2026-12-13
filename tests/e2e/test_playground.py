@@ -78,3 +78,18 @@ def test_playground_solves_in_the_browser(page: Any, playground_url: str) -> Non
     page.wait_for_selector(".mc-result .ci-text")
     page.click("#tab-library")
     page.wait_for_selector(".library-item")
+    with page.expect_download() as info:
+        page.click("#btn-anki-library")
+    assert info.value.suggested_filename == "ppe-anki.txt"
+    page.click("#tab-more")
+    page.click("#btn-pattern")
+    page.wait_for_function(
+        "document.querySelector('#more-results-body .answer-fraction')?.textContent === '6'"
+    )
+    page.click("#btn-cont")
+    page.wait_for_selector("#more-results-body .meter")
+    page.click("#tab-practice")
+    page.click("#btn-daily")
+    page.wait_for_function(
+        "document.querySelector('#practice-tier').textContent.startsWith('Daily')"
+    )

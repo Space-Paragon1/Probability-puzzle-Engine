@@ -40,6 +40,30 @@ ppe generate --family cards --difficulty hard -n 20 --seed 1 --format md > quiz.
 Lists the golden puzzles with their answers. `ppe library monty-hall` prints one as JSON,
 ready for `ppe solve -`, and `--json` prints them all.
 
+## `ppe markov`
+
+Absorbing Markov chains and waiting-for-a-pattern puzzles, solved exactly (see
+[Markov chains](markov.md)). Give a chain or pattern puzzle as a JSON file, or patterns
+with `--pattern` (repeatable). `--alphabet HT` sets equally likely symbols, `--die 6` uses
+the faces of a die, and `--json` prints the full result.
+
+## `ppe continuous`
+
+A query over bounded continuous distributions, estimated on a grid (see
+[Continuous distributions](continuous.md)): `ppe continuous "P(x + y < 1)" --var
+x=uniform:0:1 --var y=uniform:0:1`. `--bins` sets the bins per variable; a JSON file
+works in place of the query.
+
+## `ppe daily`
+
+The puzzle of the day (see [Puzzle of the day and Anki](daily-and-anki.md)). `--date
+YYYY-MM-DD` picks another day, `--answer` shows the answer, `--json` prints everything.
+
+## `ppe anki`
+
+Writes an Anki import file: `-n` cards (default 20) from `--family` and `--difficulty`,
+or the golden puzzles with `--library`. `-o` writes to a file, `--deck` names the deck.
+
 ## `ppe serve`
 
 Runs the web UI and REST API with uvicorn: `--host` (default `127.0.0.1`), `--port`

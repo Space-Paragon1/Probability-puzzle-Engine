@@ -7,6 +7,10 @@
     $ ppe explain examples/two_coins.json --format md
     $ ppe generate --family dice --difficulty hard -n 5 --format jsonl
     $ ppe library
+    $ ppe markov --pattern HTH --pattern HHT
+    $ ppe continuous "P(x + y < 1)" --var x=uniform:0:1 --var y=uniform:0:1
+    $ ppe daily --answer
+    $ ppe anki -n 50 -o deck.txt
     $ ppe serve --port 8000
 
 Exit status: 0 on success, 1 when the puzzle cannot be solved, 2 for bad input.
@@ -248,6 +252,170 @@ def cmd_library(args: argparse.Namespace, out: TextIO) -> int:
     return 0
 
 
+def _validation_message(exc: ValidationError) -> str:
+    errs = exc.errors()
+    return str(errs[0]["msg"]).removeprefix("Value error, ") if errs else str(exc)
+
+
+def cmd_markov(args: argparse.Namespace, out: TextIO) -> int:
+    from ppe.markov import ChainSpec, PatternSpec, solve_markov
+    from ppe.service import MARKOV_ADAPTER
+
+    spec: ChainSpec | PatternSpec
+    try:
+        if args.source:
+            if args.pattern:
+                raise CLIError("give a JSON file or --pattern, not both")
+            try:
+                data = json.loads(_read_source(args.source))
+            except json.JSONDecodeError as exc:
+                raise CLIError(f"not valid JSON: {exc}") from None
+            spec = MARKOV_ADAPTER.validate_python(data)
+        elif args.pattern:
+            alphabet: dict[str, int | float | str]
+            if args.die:
+                alphabet = {str(i): 1 for i in range(1, args.die + 1)}
+            else:
+                alphabet = dict.fromkeys(args.alphabet, 1)
+            spec = PatternSpec(alphabet=alphabet, patterns=args.pattern)
+        else:
+            raise CLIError("give a chain as a JSON file, or one or more --pattern")
+        result = solve_markov(spec)
+    except ValidationError as exc:
+        raise CLIError(_validation_message(exc)) from None
+    except SolverError as exc:
+        raise CLIError(str(exc), code=1) from None
+    if args.json:
+        out.write(result.model_dump_json(indent=2) + "\n")
+        return 0
+    steps = result.expected_steps
+    approx = f" ≈ {result.expected_steps_float:.6g}" if "/" in steps else ""
+    out.write(f"Expected steps: {steps}{approx}\n")
+    verb = "first" if isinstance(spec, PatternSpec) else "end in"
+    for a, p in result.absorption.items():
+        approx = f" ≈ {result.absorption_float[a]:.6g}" if "/" in p else ""
+        label = f"P({a} {verb})" if verb == "first" else f"P(end in {a})"
+        out.write(f"{label} = {p}{approx}\n")
+    if result.equations:
+        out.write("\nFirst-step equations (E[s] = expected steps left from state s):\n")
+        for eq in result.equations:
+            out.write(f"  {eq}\n")
+    return 0
+
+
+_DIST_PARAMS = {
+    "uniform": ("low", "high"),
+    "triangular": ("low", "mode", "high"),
+    "normal": ("mean", "sd", "low", "high"),
+    "exponential": ("rate", "high"),
+    "beta": ("a", "b"),
+}
+
+
+def parse_var(text: str) -> tuple[str, dict[str, Any]]:
+    """``x=normal:0:1`` → ``("x", {"dist": "normal", "mean": 0.0, "sd": 1.0})``."""
+    name, sep, rest = text.partition("=")
+    if not sep or not name.strip():
+        raise CLIError(f"--var needs the form name=dist[:params], not {text!r}")
+    dist, *params = rest.split(":")
+    if dist not in _DIST_PARAMS:
+        raise CLIError(f"unknown distribution {dist!r}; choose from {', '.join(_DIST_PARAMS)}")
+    keys = _DIST_PARAMS[dist]
+    if len(params) > len(keys):
+        raise CLIError(f"{dist} takes at most {len(keys)} parameters ({', '.join(keys)})")
+    out: dict[str, Any] = {"dist": dist}
+    for k, v in zip(keys, params, strict=False):
+        try:
+            out[k] = float(v)
+        except ValueError:
+            raise CLIError(f"{k} of {name.strip()!r} must be a number, not {v!r}") from None
+    return name.strip(), out
+
+
+def cmd_continuous(args: argparse.Namespace, out: TextIO) -> int:
+    from ppe.continuous import ContinuousSpec, solve_continuous
+
+    try:
+        if args.source.lstrip()[:2].upper() in ("P(", "E("):
+            if not args.var:
+                raise CLIError("give each variable with --var, e.g. --var x=uniform:0:1")
+            spec = ContinuousSpec.model_validate(
+                {
+                    "variables": dict(parse_var(v) for v in args.var),
+                    "query": args.source,
+                    "bins": args.bins,
+                }
+            )
+        else:
+            try:
+                data = json.loads(_read_source(args.source))
+            except json.JSONDecodeError as exc:
+                raise CLIError(f"not valid JSON: {exc}") from None
+            if args.bins:
+                data["bins"] = args.bins
+            spec = ContinuousSpec.model_validate(data)
+        result = solve_continuous(spec)
+    except ValidationError as exc:
+        raise CLIError(_validation_message(exc)) from None
+    except SolverError as exc:
+        raise CLIError(str(exc), code=1) from None
+    if args.json:
+        out.write(result.model_dump_json(indent=2) + "\n")
+        return 0
+    out.write(f"{spec.query.strip()} ≈ {result.estimate:.6g} (± {result.error_estimate:.1e})\n")
+    out.write(f"{result.bins} bins per variable, {result.grid_points:,} grid points\n")
+    return 0
+
+
+def cmd_daily(args: argparse.Namespace, out: TextIO) -> int:
+    from ppe.daily import daily_puzzle
+
+    try:
+        p = daily_puzzle(args.date)
+    except ValueError as exc:
+        raise CLIError(str(exc)) from None
+    if args.json:
+        out.write(json.dumps(p, indent=2) + "\n")
+        return 0
+    tier = p["difficulty"]["tier"]
+    family = p["family"].replace("_", " ")
+    out.write(f"Puzzle #{p['number']} for {p['date']} ({family}, {tier})\n\n")
+    out.write(f"{p['question']}\n\n  {p['text']}\n")
+    if args.answer:
+        out.write(f"\nAnswer: {p['answer']}\n")
+    else:
+        out.write("\nRun 'ppe daily --answer' to see the answer.\n")
+    return 0
+
+
+def cmd_anki(args: argparse.Namespace, out: TextIO) -> int:
+    from ppe.service import MAX_ANKI_CARDS, anki
+
+    if not 1 <= args.n <= MAX_ANKI_CARDS:
+        raise CLIError(f"-n must be between 1 and {MAX_ANKI_CARDS}")
+    try:
+        deck = anki(
+            "library" if args.library else "generated",
+            args.family,
+            args.n,
+            args.difficulty,
+            args.seed,
+            args.deck,
+        )
+    except SolverError as exc:
+        raise CLIError(str(exc)) from None
+    if args.output:
+        Path(args.output).write_text(deck["content"], encoding="utf-8")
+        cards = deck["content"].count("\n") - 5
+        print(
+            f"wrote {cards} cards to {args.output}; import it in Anki with File → Import",
+            file=sys.stderr,
+        )
+    else:
+        out.write(deck["content"])
+    return 0
+
+
 def cmd_serve(args: argparse.Namespace, out: TextIO) -> int:  # pragma: no cover - runs a server
     import uvicorn
 
@@ -296,6 +464,42 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("id", nargs="?", help="print this puzzle's spec")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_library)
+
+    p = sub.add_parser("markov", help="Markov chains and waiting-for-a-pattern puzzles")
+    p.add_argument("source", nargs="?", help="a chain or pattern puzzle as a JSON file, or -")
+    p.add_argument("--pattern", action="append", help="a pattern to wait for (repeatable)")
+    p.add_argument("--alphabet", default="HT", help="symbols, equally likely (default HT)")
+    p.add_argument("--die", type=int, default=None, help="use the faces of an N-sided die")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_markov)
+
+    p = sub.add_parser("continuous", help="continuous distributions, solved on a grid")
+    p.add_argument("source", help='a query such as "P(x + y < 1)", or a JSON file')
+    p.add_argument(
+        "--var",
+        action="append",
+        help="name=dist[:params]: uniform:low:high, triangular:low:mode:high, "
+        "normal:mean:sd[:low:high], exponential:rate[:high], beta:a:b",
+    )
+    p.add_argument("--bins", type=int, default=None, help="bins per variable")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_continuous)
+
+    p = sub.add_parser("daily", help="the puzzle of the day")
+    p.add_argument("--date", default=None, help="YYYY-MM-DD (default: today, UTC)")
+    p.add_argument("--answer", action="store_true", help="show the answer")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_daily)
+
+    p = sub.add_parser("anki", help="export puzzles as an Anki import file")
+    p.add_argument("--library", action="store_true", help="use the golden library")
+    p.add_argument("--family", choices=("any", *sorted(FAMILIES)), default="any")
+    p.add_argument("--difficulty", choices=("easy", "medium", "hard"), default=None)
+    p.add_argument("-n", type=int, default=20, help="how many cards (default 20)")
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--deck", default="Probability puzzles", help="Anki deck name")
+    p.add_argument("-o", "--output", default=None, help="write to this file")
+    p.set_defaults(func=cmd_anki)
 
     p = sub.add_parser("serve", help="run the web UI and REST API")
     p.add_argument("--host", default="127.0.0.1")
