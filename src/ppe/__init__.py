@@ -16,7 +16,7 @@ from ppe.generate import generate, generate_batch
 from ppe.markov import ChainSpec, PatternSpec, solve_markov
 from ppe.solve import explain, parse, solve
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "SCHEMA_VERSION",
