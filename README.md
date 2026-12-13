@@ -15,7 +15,7 @@ P = 1/5 ≈ 0.2
 method: enumeration (the state space is small (36 states), so every state is enumerated)
 ```
 
-![A tour of the web UI: solving, distributions, exact versus Monte Carlo, the library and practice mode](docs/images/ui-tour.gif)
+![A tour of the web UI: solving, distributions, exact versus Monte Carlo, the library, practice mode, Markov chains and continuous distributions](docs/images/ui-tour.gif)
 
 **[Try it in your browser](https://space-paragon1.github.io/Probability-puzzle-Engine/playground/)**
 (no install; Python runs in the page) · **[Documentation](https://space-paragon1.github.io/Probability-puzzle-Engine/)**

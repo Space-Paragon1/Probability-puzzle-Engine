@@ -85,4 +85,6 @@ states are the longest pattern prefix seen so far, the same idea as the Aho–Co
 automaton. Chains are limited to 2,000 states.
 
 Use it from Python with `ppe.solve_markov`, over HTTP with `POST /v1/markov`, or in the
-web UI's *Chains & continuous* tab.
+web UI's *Chains & continuous* tab:
+
+![Penney's game in the web UI: HHT beats HTH with probability 2/3, with the first-step equations](images/ui-chains.png)

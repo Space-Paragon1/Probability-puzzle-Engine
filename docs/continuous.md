@@ -75,4 +75,6 @@ The error estimate is a guide, not a guarantee. A query with a very thin region,
 `P(abs(x - y) < 0.0001)`, needs bins narrower than that region.
 
 Use it from Python with `ppe.solve_continuous`, over HTTP with `POST /v1/continuous`, or
-in the web UI's *Chains & continuous* tab.
+in the web UI's *Chains & continuous* tab:
+
+![A continuous query in the web UI: P(x + y < 1 | x > 0.25) ≈ 0.374761 ± 0.0004](images/ui-continuous.png)
