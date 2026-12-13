@@ -6,6 +6,8 @@ All notable changes are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-13
+
 ### Added
 
 - **Markov chains**: absorbing chains and waiting-for-a-pattern puzzles (expected flips
@@ -96,6 +98,7 @@ The first stable release: the work described in [ROADMAP.md](ROADMAP.md).
   `count_eq`, `value_eq` and `sum_eq` constraints, explanations, coin and dice
   generators, a FastAPI server and a single-page UI.
 
-[Unreleased]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/releases/tag/v1.0.0
 [0.1.0]: https://github.com/Space-Paragon1/Probability-puzzle-Engine/tree/dae61cb
