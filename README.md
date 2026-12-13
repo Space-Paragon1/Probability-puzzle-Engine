@@ -52,7 +52,7 @@ method: enumeration (the state space is small (36 states), so every state is enu
 
 ```console
 pip install probability-puzzle-engine            # or: pip install -e ".[dev]" from a clone
-pip install "probability-puzzle-engine[fast]"    # adds NumPy for fast Monte Carlo
+pip install "probability-puzzle-engine[fast]"    # adds NumPy: faster Monte Carlo, and continuous puzzles
 ```
 
 ## Use it

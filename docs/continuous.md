@@ -11,6 +11,7 @@ P(x + y < 1) ≈ 0.499759 (± 3.6e-04)
 ```
 
 Unlike every other answer in the engine, these are approximations, not exact fractions.
+They need NumPy: install with `pip install "probability-puzzle-engine[fast]"`.
 
 ## Distributions
 
