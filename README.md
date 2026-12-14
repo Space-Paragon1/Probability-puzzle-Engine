@@ -6,6 +6,10 @@
 [![mypy: strict](https://img.shields.io/badge/mypy-strict-2a6db2)](https://mypy.readthedocs.io/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+**[▶ Live playground](https://space-paragon1.github.io/Probability-puzzle-Engine/playground/)** ·
+**[Documentation](https://space-paragon1.github.io/Probability-puzzle-Engine/)** ·
+**[PyPI package](https://pypi.org/project/probability-puzzle-engine/)**
+
 Solve, explain and generate discrete probability puzzles with **exact** answers.
 
 ```console
