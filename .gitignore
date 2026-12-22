@@ -38,3 +38,6 @@ Thumbs.db
 /docs/changelog.md
 /docs/contributing.md
 /site/
+
+# Local editor and assistant settings
+.claude/
